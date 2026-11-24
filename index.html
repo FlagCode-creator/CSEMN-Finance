@@ -21,15 +21,25 @@
   <!-- OneSignal Web Push SDK (ช่องทางแจ้งเตือนแยกจาก LINE) -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <!-- SheetJS (861KB) โหลดเฉพาะตอนเจ้าหน้าที่กดอัปโหลด Excel (lazy) → หน้าเว็บ/มือถือเร็วขึ้นมาก -->
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400..800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400..800&display=swap"></noscript>
+  <link rel="preload" as="image" href="icons/logo-192.webp">
   <style>
-    body { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+    body { box-sizing: border-box; font-family: 'Noto Sans Thai Looped', 'Leelawadee UI', 'Thonburi', sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; }
     .loading-pulse { animation: loadPulse 1.2s ease-in-out infinite; }
     @keyframes loadPulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-    .btn-hover { transition: all .3s ease; }
-    .btn-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,.15); }
-    .btn-hover:active { transform: translateY(0); }
-    .card-animate { animation: slideIn .4s ease; }
+    .btn-hover { transition: transform .18s ease, box-shadow .2s ease, filter .2s ease; }
+    .btn-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(30,64,175,.2); filter: brightness(1.05); }
+    .btn-hover:active { transform: scale(.97); box-shadow: none; }
+    .card-animate { animation: slideIn .35s cubic-bezier(.2,.8,.2,1) both; }
+    .stat-card { transition: transform .2s ease, box-shadow .2s ease; }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(30,64,175,.12); }
+    .font-black { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+    :focus-visible { outline: 3px solid #1e40af; outline-offset: 2px; }
+    button, select, .ann-card, .doc-row-click { cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
     @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
     .doc-row-click:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.10); }
     .doc-row-click:active { transform: translateY(-1px); }
@@ -59,6 +69,8 @@
       .mb-6 { margin-bottom: 0.7rem !important; }
       .mb-5 { margin-bottom: 0.6rem !important; }
       .space-y-3 > * + * { margin-top: 0.45rem !important; }
+      .welcome-logo { width: 64px !important; height: 64px !important; border-width: 3px !important; }
+      .welcome-logo-wrap { margin-bottom: 0.5rem !important; }
     }
 </style>
 </head>
@@ -72,12 +84,12 @@
 const CONFIG = {
   system_title: 'ระบบติดตามเอกสารการเงิน',
   college_name: 'วิทยาลัยเสริมทักษะพระภิกษุ สามเณร',
-  background_color: '#f0f9ff',
+  background_color: '#eff6ff',
   surface_color: '#ffffff',
   text_color: '#1e3a8a',
-  primary_color: '#2563eb',
-  accent_color: '#0ea5e9',
-  font_family: 'Sarabun',
+  primary_color: '#1e40af',
+  accent_color: '#2563eb',
+  font_family: "'Noto Sans Thai Looped', sans-serif",
   font_size: 16
 };
 
@@ -86,6 +98,8 @@ const CONFIG = {
 if (window.innerWidth < 768) {
   CONFIG.font_size = window.innerWidth < 420 ? 11 : 12;
 }
+// ขนาดตัวอักษรจริง: หัวข้อหดตามจอได้ แต่ไม่ต่ำกว่า 12px (เล็กกว่านี้อ่านยาก)
+const fs = k => Math.max(12, CONFIG.font_size * k);
 
 const STATUS_OPTIONS = [
   { id: 1, name: 'ได้รับเอกสารแล้ว รอดำเนินการ',                              color: '#64748b', icon: '📫' },
@@ -127,7 +141,7 @@ function setDebtCategories_(list) {
 // ⚠️ ไม่เก็บรหัสผ่านไว้ในหน้าเว็บอีกต่อไป (เดิมเปิด View Source ก็เห็นรหัส)
 // การตรวจรหัสทั้งหมดทำที่ฝั่ง GAS ผ่าน action 'checkAuth' — หน้าเว็บแค่ส่งสิ่งที่ผู้ใช้พิมพ์ไปถาม
 // แล้วรับกลับมาเป็น "ระดับสิทธิ์" (welcome/basic/full/staff) เท่านั้น
-const LOGO_URL = 'https://spscollege.ac.th/icon/%E0%B8%95%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B8%B4%E0%B8%97%E0%B8%A5%E0%B8%B1%E0%B8%A2%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.png';
+const LOGO_URL = 'icons/logo-192.webp';
 const MAX_UPLOAD_MB = 15; // จำกัดขนาดไฟล์แนบประกาศ (MB)
 
 // ─── State ───────────────────────────────────────────────
@@ -201,7 +215,8 @@ const GAS = {
       arg = { ...arg, year: viewYear };
     }
 
-    if (GAS_READ_ACTIONS[fnName]) {
+    // token ของ PIN ห้ามอยู่ใน URL (ติดใน log ของ Google และประวัติเบราว์เซอร์) GAS จึงตอบ POST_ONLY ถ้าส่งทาง GET
+    if (GAS_READ_ACTIONS[fnName] && !(authCredential && authCredential.token)) {
       // ─── READ: GET …/exec?action=fnName&payload=<json>&auth=<json> ───
       // อ่านข้อมูลปลอดภัยต่อการยิงซ้ำ → ลองใหม่อัตโนมัติเมื่อ GAS cold start/หลุด
       const params = new URLSearchParams({ action: fnName });
@@ -224,8 +239,14 @@ const GAS = {
       body: body,
       redirect: 'follow'
     })
-      .then(r => r.text())
-      .then(t => { try { return JSON.parse(t); } catch(e) { return { ok:false, error:'Parse error: ' + t }; } })
+      .then(r => r.text().then(t => {
+        try { return JSON.parse(t); }
+        catch (e) {
+          // GAS ตอบเป็นหน้า HTML ของ Google (เช่น "ไม่พบเพจ") ยาวหลายหมื่นตัวอักษร ห้ามเอาไปแสดงให้ผู้ใช้
+          console.warn('GAS non-JSON response', r.status, t.slice(0, 2000));
+          return { ok: false, error: 'เซิร์ฟเวอร์ไม่ตอบกลับ (HTTP ' + r.status + ') กรุณาลองใหม่อีกครั้ง' };
+        }
+      }))
       .catch(err => ({ ok: false, error: String(err) }));
   },
 
@@ -254,7 +275,7 @@ const GAS = {
           return new Promise(res => setTimeout(res, wait))
                    .then(() => this._getWithRetry(url, attempt + 1));
         }
-        return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ลองแล้ว ' + MAX_TRIES + ' ครั้ง) — ' + (err && err.message || err) };
+        return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ลองแล้ว ' + MAX_TRIES + ' ครั้ง) ' + (err && err.message || err) };
       });
   },
 
@@ -272,7 +293,17 @@ const GAS = {
   getBudget()        { return this._call('getBudget'); },
   saveBudget(obj)    { return this._call('saveBudget', obj); },
   closeFiscalYear(obj)    { return this._call('closeFiscalYear', obj); },
-  saveDebtCategories(obj) { return this._call('saveDebtCategories', obj); }
+  saveDebtCategories(obj) { return this._call('saveDebtCategories', obj); },
+  // 4 action นี้ไม่อยู่ใน GAS_READ_ACTIONS จึงส่งทาง POST เสมอ
+  pinLogin(obj)      { return this._call('pinLogin', obj); },
+  setPin(obj)        { return this._call('setPin', obj); },
+  listPins()         { return this._call('listPins'); },
+  deletePin(obj)     { return this._call('deletePin', obj); },
+  getQueue(obj)      { return this._call('getQueue', obj); },
+  advanceStatus(obj) { return this._call('advanceStatus', obj); },
+  previewStatement(obj) { return this._call('previewStatement', obj); },
+  applyStatement(obj)   { return this._call('applyStatement', obj); },
+  uploadReceivePhoto(obj) { return this._call('uploadReceivePhoto', obj); }
 };
 
 // ============================================================
@@ -302,8 +333,37 @@ function sortDebts_(list) {
 // ห้ามแคชข้อมูลระดับ basic/full (รายการเอกสาร/ชื่อลูกหนี้) ลงเครื่องเด็ดขาด
 const WELCOME_CACHE_KEY = 'fdt_welcome_v1';
 const BUDGET_CACHE_KEY  = 'fdt_budget_v1';
-function cacheGet_(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
-function cacheSet_(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+// เว็บจริงกับเว็บทดลองอยู่โดเมนเดียวกัน (คนละโฟลเดอร์) จึงต้องแยก key ตามโฟลเดอร์ ไม่ให้ข้อมูลปนกัน
+const CACHE_NS_ = location.pathname.replace(/[^/]*$/, '');
+function cacheGet_(k) { try { return JSON.parse(localStorage.getItem(CACHE_NS_ + k) || 'null'); } catch (e) { return null; } }
+function cacheSet_(k, v) { try { localStorage.setItem(CACHE_NS_ + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+// ─── เข้าสู่ระบบด้วย PIN (มือถือ) ───
+// เครื่องเก็บ {token, name, role, exp} ไว้ 30 วัน เปิดครั้งถัดไปเข้าหน้าของ role เลย
+const PIN_SESSION_KEY = 'fdt_pin_v1';
+const PLAN_QUEUE_KEY  = 'fdt_plan_queue_v1';
+const PIN_SCREENS = { plan: 'plan', receive: 'receive' };
+let pinSession = null;
+let planItems  = [];      // [{id, document_number, title, amount}] เอกสารสถานะ 2 จาก getQueue ล่าสุด
+let planLoaded = false;   // false = ยังไม่มีรายการเลย (ทั้งจากเครื่องและเซิร์ฟเวอร์)
+let planLoading = false;
+let planSeq = 0;
+// id → 'sending' | 'done' ใบที่กดแล้วซ่อนไว้ทันที 'done' กันผลรีเฟรชที่ออกไปก่อนบันทึกเสร็จพาใบกลับมา
+let planHidden = {};
+
+// ─── หน้ารับเอกสาร: ฟอร์มกับรูปเก็บลงเครื่องทุกครั้งที่แก้ เน็ตหลุดหรือปิดแอปแล้วกลับมาได้ครบ ───
+// ล้างเมื่อส่งสำเร็จหรือกดออกจากระบบเอง token หมดอายุแล้วเข้าใหม่ยังได้ฟอร์มเดิม
+const RECEIVE_DRAFT_KEY = 'fdt_receive_draft_v1';  // {document_number, sender, title, amount, doc_date}
+const RECEIVE_PAGES_KEY = 'fdt_receive_pages_v1';  // [{b64, url}] แยก key เพราะใหญ่ จะได้ไม่เขียนรูปซ้ำทุกตัวอักษรที่พิมพ์
+const RECEIVE_DONE_KEY  = 'fdt_receive_done_v1';   // [{document_number, title, pages, day, time}]
+const RECEIVE_MAX_SIDE = 1600;
+let receiveDraft = {};
+let receivePages = [];  // url มีค่าเมื่ออัปโหลดแล้ว กดส่งอีกครั้งจึงไม่อัปโหลดหน้าเดิมซ้ำ
+let receiveStatus = { phase: 'idle', text: '', retry: false };  // phase: idle | photo | sending | error
+
+function pinSessionValid_(s) {
+  return !!(s && s.token && s.exp > Date.now() && PIN_SCREENS[s.role]);
+}
 
 // ล้างข้อมูลระดับเจ้าหน้าที่ออกจากหน่วยความจำ (ตอนออกจากระบบ)
 function clearPrivateData_() {
@@ -316,29 +376,35 @@ function renderSafe_() {
   if (currentScreen !== 'welcome') { render(); return; }
   const g = id => document.getElementById(id);
   const isOpen = id => g(id) && !g(id).classList.contains('hidden');
-  if ((g('doLoginBtn') && g('doLoginBtn').disabled) || (g('doPasscodeBtn') && g('doPasscodeBtn').disabled)) return; // กำลังตรวจรหัส — ห้ามวาดทับ
+  if (['doLoginBtn', 'doPasscodeBtn', 'doPinBtn'].some(id => g(id) && g(id).disabled)) return; // กำลังตรวจรหัส — ห้ามวาดทับ
   const st = {
-    pass: isOpen('passcodeSection'), login: isOpen('loginSection'),
+    pass: isOpen('passcodeSection'), login: isOpen('loginSection'), pin: isOpen('pinSection'),
     code: g('publicPasscode') ? g('publicPasscode').value : '',
     user: g('username') ? g('username').value : '',
     pw:   g('password') ? g('password').value : '',
+    pinCode: g('pinCode') ? g('pinCode').value : '',
+    pinErr: isOpen('pinError') ? g('pinError').textContent : '',
     focus: document.activeElement ? document.activeElement.id : ''
   };
   render();
-  if (st.pass || st.login) {
+  if (st.pass || st.login || st.pin) {
     g('menuSection').classList.add('hidden');
     if (st.pass)  g('passcodeSection').classList.remove('hidden');
     if (st.login) g('loginSection').classList.remove('hidden');
+    if (st.pin)   g('pinSection').classList.remove('hidden');
   }
   if (g('publicPasscode')) g('publicPasscode').value = st.code;
   if (g('username')) g('username').value = st.user;
   if (g('password')) g('password').value = st.pw;
+  if (g('pinCode')) { g('pinCode').value = st.pinCode; syncPinBoxes_(); }
+  if (st.pinErr) { g('pinError').textContent = st.pinErr; g('pinError').classList.remove('hidden'); }
   if (st.focus && g(st.focus)) g(st.focus).focus();
 }
 
-function refreshData(level = 'full') {
+// pending = คำขอ getScopedData ที่ส่งไปแล้ว (ตอนล็อกอินใช้คำขอเดียวทั้งตรวจรหัสและโหลดข้อมูล)
+function refreshData(level = 'full', pending) {
   const mySeq = ++refreshSeq;
-  return GAS.getScoped({ level }).then(res => {
+  return (pending || GAS.getScoped({ level })).then(res => {
     // มีการโหลดครั้งใหม่กว่าเกิดขึ้นแล้ว (เช่น ล็อกอินระหว่างรอหน้าแรก) → ทิ้งผลเก่า
     // กันข้อมูลหน้าแรก (ค่าว่าง) มาทับข้อมูลเจ้าหน้าที่ที่โหลดเสร็จก่อน
     if (mySeq !== refreshSeq) return false;
@@ -388,7 +454,7 @@ function switchYear_(year) {
   const target = (!year || year === fyInfo.current) ? null : year;
   if (target === viewYear || yearLoading) return;
   if (currentScreen === 'staff' && Object.keys(pendingDocChanges).length) {
-    showToast('⚠️ มีการเปลี่ยนสถานะที่ยังไม่บันทึก กรุณาบันทึกหรือยกเลิกก่อนเปลี่ยนปี', 'error');
+    showToast('⚠️ สถานะที่เปลี่ยนไว้ยังไม่ได้บันทึก กรุณาบันทึกหรือยกเลิกก่อนเปลี่ยนปี', 'error');
     return;
   }
   const prev = viewYear;
@@ -566,7 +632,7 @@ function fileToBase64(file) {
 function showToast(message, type = 'success') {
   const t = document.createElement('div');
   t.className = 'fixed top-4 right-4 px-6 py-3 rounded-xl shadow-lg z-50 card-animate font-bold';
-  t.style.cssText = `background-color:${type==='success'?CONFIG.primary_color:'#ef4444'};color:#fff;font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;max-width:90vw;`;
+  t.style.cssText = `background-color:${type==='success'?CONFIG.primary_color:'#ef4444'};color:#fff;font-family:${CONFIG.font_family};font-size:${fs(1)}px;max-width:90vw;`;
   t.textContent = message;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 3500);
@@ -580,8 +646,8 @@ function showConfirm(message, onConfirm) {
     <div class="rounded-2xl p-8 max-w-md w-full card-animate" style="background-color:${CONFIG.surface_color};box-shadow:0 25px 50px rgba(0,0,0,.25);">
       <div class="text-center mb-6">
         <div class="text-5xl mb-4">⚠️</div>
-        <h3 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.5}px;color:${CONFIG.text_color};">ยืนยันการลบ</h3>
-        <p style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};opacity:.7;">${message}</p>
+        <h3 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${fs(1.5)}px;color:${CONFIG.text_color};">ยืนยันการลบ</h3>
+        <p style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};opacity:.7;">${message}</p>
       </div>
       <div class="flex gap-3">
         <button id="confirmBtn" class="flex-1 py-3 px-4 rounded-xl font-bold text-white btn-hover" style="background-color:#ef4444;font-family:${CONFIG.font_family};">ยืนยัน</button>
@@ -618,7 +684,7 @@ function showAnnouncementViewer(ann) {
     <div class="rounded-2xl shadow-2xl w-full card-animate flex flex-col" style="background-color:${CONFIG.surface_color};max-width:900px;height:90vh;">
       <div class="flex justify-between items-center px-6 py-4 flex-shrink-0" style="border-bottom:2px solid ${CONFIG.background_color};">
         <div class="min-w-0">
-          <h3 class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.2}px;color:${CONFIG.text_color};">${ann.title}</h3>
+          <h3 class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${fs(1.2)}px;color:${CONFIG.text_color};">${ann.title}</h3>
           ${ann.description ? '<p class="text-sm truncate" style="opacity:.6;font-family:' + CONFIG.font_family + ';color:' + CONFIG.text_color + ';">' + ann.description + '</p>' : ''}
         </div>
         <div class="flex items-center gap-3 flex-shrink-0">
@@ -651,7 +717,7 @@ function showAnnManageModal() {
         return `<div class="flex items-center gap-3 p-3 rounded-xl" style="background-color:${CONFIG.background_color};">
           <div class="text-2xl flex-shrink-0">${fileIcon}</div>
           <div class="flex-1 min-w-0">
-            <p class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">${ann.title}</p>
+            <p class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">${ann.title}</p>
             <p class="text-xs opacity-50 truncate" style="color:${CONFIG.text_color};">${ann.file_name || ''} • ${formatThaiDate(ann.created_at)}</p>
           </div>
           <button class="view-ann px-3 py-1.5 rounded-lg text-xs font-bold text-white flex-shrink-0" data-id="${ann.__id}" style="background-color:${CONFIG.primary_color};">👁️ ดู</button>
@@ -662,12 +728,12 @@ function showAnnManageModal() {
     return `
       <div class="rounded-2xl p-6 w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
         <div class="flex justify-between items-center mb-5">
-          <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📢 จัดการประกาศ</h3>
+          <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📢 จัดการประกาศ</h3>
           <button id="closeAnnManage" class="text-3xl leading-none" style="color:${CONFIG.text_color};opacity:.4;">&times;</button>
         </div>
         <div class="space-y-3 mb-5">${list}</div>
         <div class="rounded-xl p-4" style="background-color:${CONFIG.background_color};">
-          <h4 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};">➕ เพิ่มประกาศใหม่ (แนบไฟล์ PDF/DOCX)</h4>
+          <h4 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};">➕ เพิ่มประกาศใหม่ (แนบไฟล์ PDF/DOCX)</h4>
           <div class="space-y-3">
             <input type="text" id="annTitle" placeholder="ชื่อประกาศ / หัวข้อ" class="w-full px-4 py-2.5 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
             <input type="text" id="annDesc"  placeholder="คำอธิบายสั้น (ไม่บังคับ)" class="w-full px-4 py-2.5 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
@@ -698,7 +764,7 @@ function showAnnManageModal() {
       btn.onclick = () => {
         const ann = announcements.find(a => a.__id === btn.dataset.id);
         if (!ann) return;
-        showConfirm(`ต้องการลบประกาศ "${ann.title}" ใช่หรือไม่? (ไฟล์แนบจะถูกลบด้วย)`, async () => {
+        showConfirm(`ต้องการลบประกาศ "${ann.title}" ใช่หรือไม่? (ระบบจะลบไฟล์แนบด้วย)`, async () => {
           const res = await GAS.deleteAnn(ann);
           if (res.ok) {
             showToast('✅ ลบประกาศสำเร็จ');
@@ -771,7 +837,7 @@ function showDocDetail(doc) {
   modal.innerHTML = `
     <div class="rounded-2xl shadow-2xl w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
       <div class="flex justify-between items-center px-6 pt-6 pb-4" style="border-bottom:2px solid ${CONFIG.background_color};">
-        <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📄 รายละเอียดเอกสาร</h3>
+        <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📄 รายละเอียดเอกสาร</h3>
         <button id="closeDocDetail" class="text-3xl leading-none" style="color:${CONFIG.text_color};opacity:.4;">&times;</button>
       </div>
       <div class="px-6 py-5 space-y-4">
@@ -779,7 +845,7 @@ function showDocDetail(doc) {
           <div class="grid grid-cols-2 gap-3">
             <div>
               <p class="text-xs font-bold mb-1 opacity-50" style="color:${CONFIG.text_color};">เลขที่เอกสาร</p>
-              <p class="font-bold" style="font-family:${CONFIG.font_family};color:${CONFIG.primary_color};">${doc.document_number}</p>
+              <p class="font-bold" style="font-family:${CONFIG.font_family};color:${CONFIG.primary_color};">${escHtml_(doc.document_number)}</p>
             </div>
             <div>
               <p class="text-xs font-bold mb-1 opacity-50" style="color:${CONFIG.text_color};">วันที่รับเอกสาร</p>
@@ -789,15 +855,15 @@ function showDocDetail(doc) {
         </div>
         <div>
           <p class="text-xs font-bold mb-1 opacity-50" style="color:${CONFIG.text_color};">ผู้ส่ง</p>
-          <p class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};">${doc.sender}</p>
+          <p class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};">${escHtml_(doc.sender)}</p>
         </div>
         <div>
           <p class="text-xs font-bold mb-1 opacity-50" style="color:${CONFIG.text_color};">หัวข้อเอกสาร</p>
-          <p class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};">${doc.title}</p>
+          <p class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};">${escHtml_(doc.title)}</p>
         </div>
         <div>
           <p class="text-xs font-bold mb-1 opacity-50" style="color:${CONFIG.text_color};">รายละเอียด</p>
-          <p class="leading-relaxed" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};white-space:pre-wrap;">${doc.item}</p>
+          <p class="leading-relaxed" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};white-space:pre-wrap;">${escHtml_(doc.item)}</p>
         </div>
         <div>
           <p class="text-xs font-bold mb-2 opacity-50" style="color:${CONFIG.text_color};">สถานะปัจจุบัน</p>
@@ -871,7 +937,7 @@ function showSummaryModal() {
   modal.innerHTML = `
     <div class="rounded-2xl p-8 max-w-2xl w-full card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
       <div class="flex justify-between items-center mb-6">
-        <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.5}px;color:${CONFIG.text_color};">📊 สร้างรายงานสรุป</h3>
+        <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.5)}px;color:${CONFIG.text_color};">📊 สร้างรายงานสรุป</h3>
         <button id="closeSummaryModal" class="text-3xl" style="color:${CONFIG.text_color};opacity:.5;">&times;</button>
       </div>
       <div class="mb-6">
@@ -914,10 +980,10 @@ function showSummaryModal() {
 
         <!-- ─── หัวรายงาน แบบ gradient ─── -->
         <div style="background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});padding:28px 24px;text-align:center;">
-          <h2 class="font-black" style="font-size:${CONFIG.font_size*1.6}px;color:#ffffff;letter-spacing:.3px;">${CONFIG.system_title}</h2>
-          <p class="font-medium" style="font-size:${CONFIG.font_size*.95}px;color:rgba(255,255,255,.9);margin-top:4px;">${CONFIG.college_name}</p>
+          <h2 class="font-black" style="font-size:${fs(1.6)}px;color:#ffffff;letter-spacing:.3px;">${CONFIG.system_title}</h2>
+          <p class="font-medium" style="font-size:${fs(.95)}px;color:rgba(255,255,255,.9);margin-top:4px;">${CONFIG.college_name}</p>
           <div style="display:inline-block;margin-top:14px;padding:8px 20px;background:rgba(255,255,255,.2);border-radius:999px;">
-            <p class="font-bold" style="font-size:${CONFIG.font_size*1.05}px;color:#ffffff;">📅 รายงานสรุปประจำวันที่ ${formatThaiDate(selectedDate)}</p>
+            <p class="font-bold" style="font-size:${fs(1.05)}px;color:#ffffff;">📅 รายงานสรุปประจำวันที่ ${formatThaiDate(selectedDate)}</p>
           </div>
         </div>
 
@@ -927,8 +993,8 @@ function showSummaryModal() {
             ${[['📄',docsOnDate.length,CONFIG.primary_color,'เอกสารเข้าวันนี้'],['🗂️',totalArchivedOnDate,'#6366f1','จัดเก็บวันนี้'],['💳',pendingDebts,'#f59e0b','ลูกหนี้ค้างชำระ'],['🚨',overdueDebts,'#ef4444','เกินกำหนด']].map(([icon,val,color,label])=>`
               <div class="rounded-2xl text-center" style="background-color:${CONFIG.surface_color};padding:18px 10px;box-shadow:0 2px 8px rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.04);">
                 <div style="font-size:1.8rem;line-height:1;">${icon}</div>
-                <div class="font-black" style="font-size:${CONFIG.font_size*1.8}px;color:${color};margin-top:6px;">${val}</div>
-                <div class="font-bold" style="font-size:${CONFIG.font_size*.75}px;color:${CONFIG.text_color};opacity:.65;margin-top:2px;">${label}</div>
+                <div class="font-black" style="font-size:${fs(1.8)}px;color:${color};margin-top:6px;">${val}</div>
+                <div class="font-bold" style="font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.65;margin-top:2px;">${label}</div>
               </div>`).join('')}
           </div>
 
@@ -936,7 +1002,7 @@ function showSummaryModal() {
           <div class="mb-6">
             <div class="flex items-center gap-2 mb-3">
               <div style="width:4px;height:20px;background:${CONFIG.primary_color};border-radius:4px;"></div>
-              <h3 class="font-bold" style="font-size:${CONFIG.font_size*1.15}px;color:${CONFIG.text_color};">สถานะเอกสารที่สร้างวันนี้</h3>
+              <h3 class="font-bold" style="font-size:${fs(1.15)}px;color:${CONFIG.text_color};">สถานะเอกสารที่สร้างวันนี้</h3>
             </div>
             ${docsOnDate.length===0
               ? `<div class="text-center rounded-2xl" style="background-color:${CONFIG.surface_color};padding:32px 16px;box-shadow:0 2px 8px rgba(0,0,0,.05);"><div style="font-size:2.5rem;">📭</div><p class="font-bold mt-2" style="color:${CONFIG.text_color};opacity:.6;">ไม่มีเอกสารในวันที่เลือก</p></div>`
@@ -944,9 +1010,9 @@ function showSummaryModal() {
                   <div class="flex items-center justify-between" style="padding:12px 18px;${i>0?'border-top:1px solid rgba(0,0,0,.05);':''}">
                     <div class="flex items-center gap-3">
                       <span style="font-size:1.3rem;">${s.icon}</span>
-                      <span class="font-bold" style="font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">${s.name}</span>
+                      <span class="font-bold" style="font-size:${fs(.9)}px;color:${CONFIG.text_color};">${s.name}</span>
                     </div>
-                    <span class="font-black" style="font-size:${CONFIG.font_size*1.3}px;color:${s.color};">${statusCounts[s.id]||0}</span>
+                    <span class="font-black" style="font-size:${fs(1.3)}px;color:${s.color};">${statusCounts[s.id]||0}</span>
                   </div>`).join('')}</div>`}
           </div>
 
@@ -954,26 +1020,26 @@ function showSummaryModal() {
           <div class="mb-2">
             <div class="flex items-center gap-2 mb-3">
               <div style="width:4px;height:20px;background:${CONFIG.accent_color};border-radius:4px;"></div>
-              <h3 class="font-bold" style="font-size:${CONFIG.font_size*1.15}px;color:${CONFIG.text_color};">📝 ความเคลื่อนไหวสถานะทั้งหมดในวันนี้</h3>
+              <h3 class="font-bold" style="font-size:${fs(1.15)}px;color:${CONFIG.text_color};">📝 ความเคลื่อนไหวสถานะทั้งหมดในวันนี้</h3>
             </div>
             ${changesOnDate.length===0
-              ? `<div class="text-center rounded-2xl" style="background-color:${CONFIG.surface_color};padding:24px 16px;box-shadow:0 2px 8px rgba(0,0,0,.05);"><p style="color:${CONFIG.text_color};opacity:.6;">ไม่มีการเปลี่ยนสถานะในวันที่เลือก</p></div>`
+              ? `<div class="text-center rounded-2xl" style="background-color:${CONFIG.surface_color};padding:24px 16px;box-shadow:0 2px 8px rgba(0,0,0,.05);"><p style="color:${CONFIG.text_color};opacity:.6;">วันที่เลือกไม่มีเอกสารเปลี่ยนสถานะ</p></div>`
               : `<div class="space-y-2">${changesOnDate.map(h => {
                   const s = STATUS_OPTIONS.find(o => o.id === parseInt(h.status));
                   const time = new Date(h.changed_at).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'});
                   return `
                   <div class="flex items-center justify-between rounded-xl gap-3" style="background-color:${CONFIG.surface_color};padding:12px 16px;box-shadow:0 1px 4px rgba(0,0,0,.04);">
                     <div class="flex-1 min-w-0">
-                      <p class="font-bold truncate" style="font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">${h.doc.document_number} — ${h.doc.title}</p>
-                      <p style="font-size:${CONFIG.font_size*.75}px;color:${CONFIG.text_color};opacity:.55;">เวลา ${time} น.</p>
+                      <p class="font-bold truncate" style="font-size:${fs(.9)}px;color:${CONFIG.text_color};">${escHtml_(h.doc.document_number)} · ${escHtml_(h.doc.title)}</p>
+                      <p style="font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.55;">เวลา ${time} น.</p>
                     </div>
-                    <span class="inline-flex items-center gap-1 rounded-full font-bold text-white flex-shrink-0" style="background-color:${s ? s.color : '#6b7280'};font-size:${CONFIG.font_size*.75}px;padding:5px 12px;">${s ? s.icon + ' ' + s.name : 'ไม่ทราบสถานะ'}</span>
+                    <span class="inline-flex items-center gap-1 rounded-full font-bold text-white flex-shrink-0" style="background-color:${s ? s.color : '#6b7280'};font-size:${fs(.75)}px;padding:5px 12px;">${s ? s.icon + ' ' + s.name : 'ไม่ทราบสถานะ'}</span>
                   </div>`;
                 }).join('')}</div>`}
           </div>
 
           <div class="text-center" style="margin-top:20px;padding-top:16px;border-top:1px dashed rgba(0,0,0,.15);">
-            <p style="font-size:${CONFIG.font_size*.75}px;color:${CONFIG.text_color};opacity:.45;">สร้างโดย ${CONFIG.system_title} เมื่อ ${new Date().toLocaleString('th-TH')}</p>
+            <p style="font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.45;">สร้างโดย ${CONFIG.system_title} เมื่อ ${new Date().toLocaleString('th-TH')}</p>
           </div>
         </div>
       </div>`;
@@ -1022,7 +1088,7 @@ let BUDGET_SUMMARY = {
   ]
 };
 // รายการย่อยของงบ (ใช้ในหน้า "งบประมาณ" ในแอป) — ถูกแทนที่ด้วยข้อมูลล่าสุดจาก GAS เมื่อเจ้าหน้าที่อัปโหลด
-let BUDGET_ITEMS = [{"n":"ค่าใช้จ่ายโครงการอาชีวะต้านยาเสพติด","c":"รายจ่ายอื่น","b":20000,"u":20000,"carry":false},{"n":"รายการงบบุคลากร","c":"บุคลากร","b":1584540,"u":1614910,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ)","c":"ดำเนินงาน","b":62403,"u":55500,"carry":false},{"n":"เงินอุดหนุนทุนการศึกษาเฉลิมราชกุมารี","c":"เงินอุดหนุน","b":110000,"u":82500,"carry":false},{"n":"ค่าใช้จ่ายโครงการยกระดับและพัฒนาขีดความสามารถด้านภาษาและทักษะดิจิทัล","c":"รายจ่ายอื่น","b":20000,"u":20000,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาทักษะและสมรรถนะวิชาชีพกำลังคน (Up-skill, Re-skill)","c":"รายจ่ายอื่น","b":29960,"u":29960,"carry":true},{"n":"ค่าใช้จ่ายโครงการพัฒนาทักษะและสมรรถนะวิชาชีพกำลังคน (Reskill-Upskill-Newskill)","c":"รายจ่ายอื่น","b":300000,"u":69089.02,"carry":false},{"n":"เงินอุดหนุนโครงการสร้างองค์ความรู้ทางการอาชีวศึกษา","c":"เงินอุดหนุน","b":14000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาศักยภาพผู้เรียนในการเป็นผู้ประกอบการ","c":"รายจ่ายอื่น","b":37000,"u":5700,"carry":false},{"n":"ค่าใช้จ่ายโครงการบูรณาการพัฒนาทักษะทางวิชาชีพกับการเสริมสร้างคุณลักษณะ","c":"รายจ่ายอื่น","b":120000,"u":45436,"carry":false},{"n":"ค่าใช้จ่ายโครงการส่งเสริมพัฒนาทักษะวิชาชีพ ทักษะพื้นฐาน","c":"รายจ่ายอื่น","b":10000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาและยกระดับการติดตามผู้สำเร็จการศึกษา","c":"รายจ่ายอื่น","b":5000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการเพิ่มประสิทธิภาพการบริหารจัดการศึกษา","c":"รายจ่ายอื่น","b":397440,"u":353636.13,"carry":false},{"n":"ค่าใช้จ่ายโครงการอาชีวศึกษาปลอดภัย","c":"รายจ่ายอื่น","b":10000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการขยายและยกระดับการจัดอาชีวศึกษาระบบทวิภาคี","c":"รายจ่ายอื่น","b":391300,"u":210179.69,"carry":false},{"n":"เครื่องมือตรวจแบบไม่ทำลายด้วยอนุภาคแม่เหล็ก (AC Yoke)","c":"ลงทุน","b":99500,"u":99500,"carry":false},{"n":"เครื่องปรับอากาศ แบบแยกส่วน (รวมค่าติดตั้ง)","c":"ลงทุน","b":712200,"u":712200,"carry":false},{"n":"ปรับปรุงอาคาร วิทยาลัยฯ ต.บ้านเลน อ.บางปะอิน","c":"ลงทุน","b":5624771.64,"u":5624771.64,"carry":true},{"n":"ต่อเติมอาคารชั้นดาดฟ้า อาคารฝึกงาน","c":"ลงทุน","b":4680000,"u":4680000,"carry":false},{"n":"ค่าใช้จ่ายโครงการอนุรักษ์พันธุกรรมพืชอันเนื่องมาจากพระราชดำริ","c":"รายจ่ายอื่น","b":12000,"u":12000,"carry":false},{"n":"ค่าใช้จ่ายโครงการจัดหาบุคลากรสนับสนุนเพื่อคืนครูให้นักเรียน","c":"รายจ่ายอื่น","b":117600,"u":58800,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) — ก้อน 1","c":"ดำเนินงาน","b":870200,"u":615562.29,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) — ก้อน 2","c":"ดำเนินงาน","b":111260,"u":51558.97,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) — ก้อน 3","c":"ดำเนินงาน","b":75603.9,"u":75603.9,"carry":true},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) — ก้อน 4","c":"ดำเนินงาน","b":245400,"u":189307.41,"carry":false},{"n":"ค่าหนังสือเรียน","c":"เงินอุดหนุน","b":83000,"u":59466,"carry":false},{"n":"ค่าอุปกรณ์การเรียน","c":"เงินอุดหนุน","b":20020,"u":20020,"carry":false},{"n":"ค่าเครื่องแบบนักเรียน","c":"เงินอุดหนุน","b":39900,"u":39900,"carry":false},{"n":"ค่ากิจกรรมพัฒนาคุณภาพผู้เรียน","c":"เงินอุดหนุน","b":52290,"u":16831,"carry":false},{"n":"ค่าจัดการเรียนการสอน","c":"เงินอุดหนุน","b":1504699.84,"u":503961.84,"carry":false},{"n":"ค่าใช้จ่ายโครงการเสริมสร้างคุณธรรม จริยธรรมและธรรมาภิบาล","c":"รายจ่ายอื่น","b":15000,"u":15000,"carry":false},{"n":"ค่าใช้จ่ายในการควบคุมและจัดการเลือกตั้ง ส.ส.","c":"ดำเนินงาน","b":5000,"u":5000,"carry":false}];
+let BUDGET_ITEMS = [{"n":"ค่าใช้จ่ายโครงการอาชีวะต้านยาเสพติด","c":"รายจ่ายอื่น","b":20000,"u":20000,"carry":false},{"n":"รายการงบบุคลากร","c":"บุคลากร","b":1584540,"u":1614910,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ)","c":"ดำเนินงาน","b":62403,"u":55500,"carry":false},{"n":"เงินอุดหนุนทุนการศึกษาเฉลิมราชกุมารี","c":"เงินอุดหนุน","b":110000,"u":82500,"carry":false},{"n":"ค่าใช้จ่ายโครงการยกระดับและพัฒนาขีดความสามารถด้านภาษาและทักษะดิจิทัล","c":"รายจ่ายอื่น","b":20000,"u":20000,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาทักษะและสมรรถนะวิชาชีพกำลังคน (Up-skill, Re-skill)","c":"รายจ่ายอื่น","b":29960,"u":29960,"carry":true},{"n":"ค่าใช้จ่ายโครงการพัฒนาทักษะและสมรรถนะวิชาชีพกำลังคน (Reskill-Upskill-Newskill)","c":"รายจ่ายอื่น","b":300000,"u":69089.02,"carry":false},{"n":"เงินอุดหนุนโครงการสร้างองค์ความรู้ทางการอาชีวศึกษา","c":"เงินอุดหนุน","b":14000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาศักยภาพผู้เรียนในการเป็นผู้ประกอบการ","c":"รายจ่ายอื่น","b":37000,"u":5700,"carry":false},{"n":"ค่าใช้จ่ายโครงการบูรณาการพัฒนาทักษะทางวิชาชีพกับการเสริมสร้างคุณลักษณะ","c":"รายจ่ายอื่น","b":120000,"u":45436,"carry":false},{"n":"ค่าใช้จ่ายโครงการส่งเสริมพัฒนาทักษะวิชาชีพ ทักษะพื้นฐาน","c":"รายจ่ายอื่น","b":10000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการพัฒนาและยกระดับการติดตามผู้สำเร็จการศึกษา","c":"รายจ่ายอื่น","b":5000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการเพิ่มประสิทธิภาพการบริหารจัดการศึกษา","c":"รายจ่ายอื่น","b":397440,"u":353636.13,"carry":false},{"n":"ค่าใช้จ่ายโครงการอาชีวศึกษาปลอดภัย","c":"รายจ่ายอื่น","b":10000,"u":0,"carry":false},{"n":"ค่าใช้จ่ายโครงการขยายและยกระดับการจัดอาชีวศึกษาระบบทวิภาคี","c":"รายจ่ายอื่น","b":391300,"u":210179.69,"carry":false},{"n":"เครื่องมือตรวจแบบไม่ทำลายด้วยอนุภาคแม่เหล็ก (AC Yoke)","c":"ลงทุน","b":99500,"u":99500,"carry":false},{"n":"เครื่องปรับอากาศ แบบแยกส่วน (รวมค่าติดตั้ง)","c":"ลงทุน","b":712200,"u":712200,"carry":false},{"n":"ปรับปรุงอาคาร วิทยาลัยฯ ต.บ้านเลน อ.บางปะอิน","c":"ลงทุน","b":5624771.64,"u":5624771.64,"carry":true},{"n":"ต่อเติมอาคารชั้นดาดฟ้า อาคารฝึกงาน","c":"ลงทุน","b":4680000,"u":4680000,"carry":false},{"n":"ค่าใช้จ่ายโครงการอนุรักษ์พันธุกรรมพืชอันเนื่องมาจากพระราชดำริ","c":"รายจ่ายอื่น","b":12000,"u":12000,"carry":false},{"n":"ค่าใช้จ่ายโครงการจัดหาบุคลากรสนับสนุนเพื่อคืนครูให้นักเรียน","c":"รายจ่ายอื่น","b":117600,"u":58800,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) ก้อน 1","c":"ดำเนินงาน","b":870200,"u":615562.29,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) ก้อน 2","c":"ดำเนินงาน","b":111260,"u":51558.97,"carry":false},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) ก้อน 3","c":"ดำเนินงาน","b":75603.9,"u":75603.9,"carry":true},{"n":"รายการงบดำเนินงาน (รายจ่ายประจำ) ก้อน 4","c":"ดำเนินงาน","b":245400,"u":189307.41,"carry":false},{"n":"ค่าหนังสือเรียน","c":"เงินอุดหนุน","b":83000,"u":59466,"carry":false},{"n":"ค่าอุปกรณ์การเรียน","c":"เงินอุดหนุน","b":20020,"u":20020,"carry":false},{"n":"ค่าเครื่องแบบนักเรียน","c":"เงินอุดหนุน","b":39900,"u":39900,"carry":false},{"n":"ค่ากิจกรรมพัฒนาคุณภาพผู้เรียน","c":"เงินอุดหนุน","b":52290,"u":16831,"carry":false},{"n":"ค่าจัดการเรียนการสอน","c":"เงินอุดหนุน","b":1504699.84,"u":503961.84,"carry":false},{"n":"ค่าใช้จ่ายโครงการเสริมสร้างคุณธรรม จริยธรรมและธรรมาภิบาล","c":"รายจ่ายอื่น","b":15000,"u":15000,"carry":false},{"n":"ค่าใช้จ่ายในการควบคุมและจัดการเลือกตั้ง ส.ส.","c":"ดำเนินงาน","b":5000,"u":5000,"carry":false}];
 let budgetPrevScreen = 'staff';  // จำว่ามาจากหน้าไหน (กดกลับไปถูก)
 let budgetItemsFilter = 'all';   // ตัวกรองหมวดในตารางหน้างบ
 // ─── ตัวอ่าน/อัปโหลดไฟล์ Excel งบประมาณ NFMA55 (เฉพาะเจ้าหน้าที่) ───
@@ -1088,29 +1154,180 @@ function handleBudgetUpload_(file) {
   rd.readAsArrayBuffer(file);
 }
 
+// ─── statement ธนาคาร → เงินเข้าจาก GFMIS → เอกสารสถานะ 5 ───
+// อ่านไฟล์ในเครื่อง ส่งไป GAS เฉพาะรายการเงินเข้า (วันที่ เวลา ยอด) ไม่ส่งทั้งไฟล์ GAS จับคู่กับใบ ขบ02 และตั้ง deposit_key เอง
+const STATEMENT_ACCOUNT = '150-6-00538-1';
+const STATEMENT_HIDDEN_KEY = 'fdt_statement_hidden_v1';
+
+// คืน [{date:'YYYY-MM-DD', time:'HH:MM:SS', amount_satang}] ตามลำดับในไฟล์ เฉพาะคำอธิบายขึ้นต้น GFMIS/ และยอดเป็นบวก
+function statementDeposits_(wb) {
+  const ws = wb.Sheets[STATEMENT_ACCOUNT];
+  if (!ws) throw new Error('ไม่พบชีตบัญชี ' + STATEMENT_ACCOUNT + ' ในไฟล์นี้');
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+  const h = rows.findIndex(r => String(r[0]).trim() === 'Date');
+  if (h === -1) throw new Error('ไม่พบหัวตาราง Date ในชีต ' + STATEMENT_ACCOUNT);
+  const col = name => rows[h].findIndex(c => String(c).trim() === name);
+  const [cDate, cDesc, cAmount] = ['Date', 'Description', 'Amount'].map(col);
+  const out = [];
+  rows.slice(h + 1).forEach((r, i) => {
+    const amount = Number(String(r[cAmount]).replace(/,/g, ''));
+    if (!String(r[cDesc]).startsWith('GFMIS/') || !(amount > 0)) return;
+    const m = String(r[cDate]).trim().match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}:\d{2})$/);
+    if (!m) throw new Error('อ่านวันที่แถวที่ ' + (h + i + 2) + ' ไม่ได้: ' + r[cDate]);
+    out.push({ date: `${m[3]}-${m[2]}-${m[1]}`, time: m[4], amount_satang: Math.round(amount * 100) });
+  });
+  return out;
+}
+
+async function handleStatementUpload_(file) {
+  try {
+    showToast('⏳ กำลังอ่าน statement...');
+    await ensureXLSX_();
+    const deposits = statementDeposits_(XLSX.read(await file.arrayBuffer(), { type: 'array' }));
+    if (!deposits.length) { showToast('❌ ไม่พบเงินเข้าจาก GFMIS ในไฟล์นี้', 'error'); return; }
+    const res = await GAS.previewStatement({ deposits });
+    if (!res.ok) { showToast('❌ จับคู่ไม่สำเร็จ: ' + (res.error || ''), 'error'); return; }
+    showStatementModal_(res);
+  } catch (err) { showToast('❌ ' + err.message, 'error'); }
+}
+
+const baht_ = satang => (satang / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const depositWhen_ = d => formatThaiDate(d.date + 'T00:00:00') + ' เวลา ' + d.time;
+
+function showStatementModal_(p) {
+  const font = `font-family:${CONFIG.font_family};color:${CONFIG.text_color};`;
+  const small = `font-size:${fs(.8)}px;`;
+  const box = `background-color:${CONFIG.background_color};`;
+  const hidden = new Set(cacheGet_(STATEMENT_HIDDEN_KEY) || []);
+  let showHidden = false;
+  const chooseCount = p.choose.reduce((n, g) => n + g.deposits.length, 0);
+
+  const autoRows = p.auto.map(a => `
+    <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="${box}">
+      <div class="flex-1 min-w-0"><p class="font-bold truncate" style="${font}">${escHtml_(a.document_number || a.kb02_no)}</p>
+        <p class="truncate opacity-60" style="${font}${small}">${escHtml_(a.title)}</p></div>
+      <span class="font-bold whitespace-nowrap" style="${font}">${baht_(a.amount_satang)}</span>
+    </div>`).join('');
+
+  const chooseGroups = p.choose.map((g, gi) => `
+    <div class="p-3 rounded-xl space-y-2" style="${box}">
+      <p class="font-bold" style="${font}">${baht_(g.amount_satang)} บาท · เงินเข้า ${g.deposits.length} รายการ · มี ${g.candidates.length} ใบให้เลือก</p>
+      ${g.deposits.map(d => `
+        <label class="block">
+          <span class="opacity-60" style="${font}${small}">เงินเข้า ${escHtml_(depositWhen_(d))}</span>
+          <select class="stmt-choose w-full px-3 py-2 rounded-lg border-2" data-group="${gi}" data-key="${escHtml_(d.deposit_key)}" style="${font}border-color:${CONFIG.primary_color};background:${CONFIG.surface_color};max-width:100%;">
+            <option value="">ยังไม่เลือก</option>
+            ${g.candidates.map(c => `<option value="${escHtml_(c.kb02_no)}">${escHtml_([c.document_number, c.title].filter(Boolean).join(' · '))} (ขบ02 ${escHtml_(c.kb02_no)})</option>`).join('')}
+          </select>
+        </label>`).join('')}
+    </div>`).join('');
+
+  const unmatchedHtml = () => {
+    const shown = p.unmatched.filter(d => showHidden || !hidden.has(d.deposit_key));
+    const nHidden = p.unmatched.filter(d => hidden.has(d.deposit_key)).length;
+    return shown.map(d => `
+      <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="${box}${hidden.has(d.deposit_key) ? 'opacity:.5;' : ''}">
+        <div class="flex-1 min-w-0"><p class="font-bold" style="${font}">${baht_(d.amount_satang)} บาท</p>
+          <p class="opacity-60" style="${font}${small}">${escHtml_(depositWhen_(d))}</p></div>
+        <button class="stmt-hide px-3 py-2 rounded-lg font-bold" data-key="${escHtml_(d.deposit_key)}" style="${font}${small}background:${CONFIG.surface_color};">${hidden.has(d.deposit_key) ? 'เลิกซ่อน' : 'ซ่อน'}</button>
+      </div>`).join('') + (nHidden ? `<button id="stmtShowHidden" class="w-full py-2 rounded-lg" style="${font}${small}">${showHidden ? 'ไม่แสดงที่ซ่อนไว้' : `แสดงที่ซ่อนไว้ (${nHidden})`}</button>` : '');
+  };
+  const visibleUnmatched = () => p.unmatched.filter(d => !hidden.has(d.deposit_key)).length;
+
+  const section = (title, body) => `<p class="font-bold mb-2 mt-3" style="${font}">${title}</p>${body}`;
+  const modal = document.createElement('div');
+  modal.id = 'statementModal';
+  modal.className = 'fixed inset-0 flex items-center justify-center z-50 p-4';
+  modal.style.backgroundColor = 'rgba(0,0,0,0.7)';
+  modal.innerHTML = `
+    <div class="rounded-2xl w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;display:flex;flex-direction:column;">
+      <div class="flex justify-between items-center p-4">
+        <h3 class="font-bold" style="${font}font-size:${fs(1.2)}px;">🏦 เงินเข้าจาก statement</h3>
+        <button id="closeStatement" class="text-3xl leading-none" style="${font}opacity:.4;">&times;</button>
+      </div>
+      <div class="px-4" style="overflow-y:auto;flex:1;min-height:0;">
+        ${p.already ? `<p class="opacity-60 mb-2" style="${font}${small}">บันทึกไปแล้วจากการอัปโหลดครั้งก่อน ${p.already} รายการ</p>` : ''}
+        ${chooseGroups ? section(`👉 ยอดซ้ำ เลือกเอกสารให้ตรง (${chooseCount} รายการ)`, `<div class="space-y-2">${chooseGroups}</div>`) : ''}
+        ${section(`✅ จับคู่ได้ ${p.auto.length} รายการ`, p.auto.length ? `<div class="space-y-2">${autoRows}</div>` : `<p class="opacity-60" style="${font}${small}">ไม่มีรายการใหม่</p>`)}
+        ${p.unmatched.length ? `<details id="stmtUnmatched" class="mt-3 mb-3"><summary class="font-bold" style="${font}cursor:pointer;">❔ ไม่พบคู่ <span id="stmtUnmatchedCount">${visibleUnmatched()}</span> รายการ</summary>
+          <p class="opacity-60 mt-2 mb-2" style="${font}${small}">เงินเข้าที่ไม่ตรงกับใบ ขบ02 ใบไหน กดซ่อนรายการที่ไม่ต้องตามได้</p>
+          <div id="stmtUnmatchedList" class="space-y-2">${unmatchedHtml()}</div></details>` : ''}
+      </div>
+      <div class="p-4">
+        <button id="statementConfirm" class="w-full py-3 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});"></button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const selects = [...modal.querySelectorAll('.stmt-choose')];
+  const pairs = () => p.auto.map(a => ({ deposit_key: a.deposit_key, kb02_no: a.kb02_no }))
+    .concat(selects.filter(s => s.value).map(s => ({ deposit_key: s.dataset.key, kb02_no: s.value })));
+  const confirmBtn = modal.querySelector('#statementConfirm');
+  const syncConfirm = () => {
+    const n = pairs().length;
+    confirmBtn.disabled = !n;
+    confirmBtn.style.opacity = n ? '' : '.5';
+    confirmBtn.textContent = n ? `✅ ยืนยัน ${n} รายการ` : 'ไม่มีรายการให้ยืนยัน';
+  };
+  // ใบเดียวกันเลือกให้เงินเข้าได้รายการเดียว
+  selects.forEach(sel => sel.onchange = () => {
+    const group = selects.filter(s => s.dataset.group === sel.dataset.group);
+    const taken = new Set(group.map(s => s.value).filter(Boolean));
+    group.forEach(s => [...s.options].forEach(o => { o.disabled = !!o.value && o.value !== s.value && taken.has(o.value); }));
+    syncConfirm();
+  });
+  const wireUnmatched = () => {
+    const list = modal.querySelector('#stmtUnmatchedList');
+    if (!list) return;
+    list.innerHTML = unmatchedHtml();
+    modal.querySelector('#stmtUnmatchedCount').textContent = visibleUnmatched();
+    list.querySelectorAll('.stmt-hide').forEach(b => b.onclick = () => {
+      hidden.has(b.dataset.key) ? hidden.delete(b.dataset.key) : hidden.add(b.dataset.key);
+      cacheSet_(STATEMENT_HIDDEN_KEY, [...hidden]);
+      wireUnmatched();
+    });
+    const toggle = list.querySelector('#stmtShowHidden');
+    if (toggle) toggle.onclick = () => { showHidden = !showHidden; wireUnmatched(); };
+  };
+  wireUnmatched();
+  syncConfirm();
+
+  modal.querySelector('#closeStatement').onclick = () => modal.remove();
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  confirmBtn.onclick = async () => {
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = '<span class="spinner"></span>กำลังบันทึก...';
+    const res = await GAS.applyStatement({ pairs: pairs() });
+    if (!res.ok) { showToast('❌ บันทึกไม่สำเร็จ: ' + (res.error || ''), 'error'); syncConfirm(); return; }
+    modal.remove();
+    showToast(`✅ เลื่อนเป็นสถานะ 5 แล้ว ${res.moved.length} ฉบับ` + (res.skipped.length ? ` (ข้าม ${res.skipped.length} รายการ)` : ''));
+    refreshData();
+  };
+}
+
 // โดนัทงบประมาณแบบ conic-gradient (ไม่ต้องใช้ไลบรารีกราฟ) — ใช้ไปกี่ % แยกตามหมวด
 function buildBudgetDonut_() {
   const S = BUDGET_SUMMARY;
   const totalUsed = S.cats.reduce((a,c)=>a+(c.u||0),0) || 1;
   let acc = 0;
   const stops = S.cats.map(c => { const from = acc/totalUsed*100; acc += (c.u||0); const to = acc/totalUsed*100; return `${c.color} ${from}% ${to}%`; }).join(', ');
-  const legend = S.cats.map(c => `<div style="display:flex;align-items:center;gap:6px;font-size:${CONFIG.font_size*.72}px;">
+  const legend = S.cats.map(c => `<div style="display:flex;align-items:center;gap:6px;font-size:${fs(.75)}px;">
       <span style="width:10px;height:10px;border-radius:3px;background:${c.color};flex:none;"></span>
       <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${CONFIG.text_color};">${c.label}</span>
       <span style="font-weight:700;color:${CONFIG.text_color};opacity:.6;">${((c.u||0)/totalUsed*100).toFixed(0)}%</span></div>`).join('');
   return `
     <div class="rounded-2xl p-4 mt-4" style="background-color:${CONFIG.background_color};">
-      <p class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.92}px;color:${CONFIG.text_color};">💰 เบิกจ่ายแล้ว แยกตามงบ ${S.year}</p>
+      <p class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${fs(.92)}px;color:${CONFIG.text_color};">💰 เบิกจ่ายแล้ว แยกตามงบ ${S.year}</p>
       <div style="display:flex;gap:14px;align-items:center;">
         <div style="position:relative;width:116px;height:116px;flex:none;border-radius:50%;background:conic-gradient(${stops});box-shadow:0 4px 12px rgba(0,0,0,.12);">
           <div style="position:absolute;inset:21px;border-radius:50%;background:${CONFIG.surface_color};display:flex;flex-direction:column;align-items:center;justify-content:center;">
-            <span style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.6}px;color:${CONFIG.text_color};opacity:.6;">ใช้ไปแล้ว</span>
-            <span style="font-family:${CONFIG.font_family};font-weight:800;font-size:${CONFIG.font_size*.98}px;color:${CONFIG.primary_color};line-height:1.1;">${(totalUsed/1e6).toFixed(2)} ล.</span>
+            <span style="font-family:${CONFIG.font_family};font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.6;">ใช้ไปแล้ว</span>
+            <span style="font-family:${CONFIG.font_family};font-weight:800;font-size:${fs(.98)}px;color:${CONFIG.primary_color};line-height:1.1;">${(totalUsed/1e6).toFixed(2)} ล.</span>
           </div>
         </div>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">${legend}</div>
       </div>
-      <p class="mt-3 text-center" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.75}px;color:${CONFIG.text_color};opacity:.6;">ใช้ไป ${totalUsed.toLocaleString('th-TH')} บาท · ณ ${S.updated}</p>
+      <p class="mt-3 text-center" style="font-family:${CONFIG.font_family};font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.6;">ใช้ไป ${totalUsed.toLocaleString('th-TH')} บาท · ณ ${S.updated}</p>
     </div>`;
 }
 
@@ -1122,26 +1339,26 @@ function buildBudgetPanel_() {
   const stops = S.cats.map(c => { const f = acc/total*100; acc += c.b; return `${c.color} ${f}% ${acc/total*100}%`; }).join(', ');
   const bars = S.cats.map(c => { const p = c.b/total*100; return `
     <div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:${CONFIG.font_size*.82}px;margin-bottom:3px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:${fs(.82)}px;margin-bottom:3px;">
         <span style="display:flex;align-items:center;gap:7px;min-width:0;"><span style="width:11px;height:11px;border-radius:3px;background:${c.color};flex:none;"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${CONFIG.text_color};font-weight:600;">${c.label}</span></span>
         <span style="white-space:nowrap;color:${CONFIG.text_color};"><b>${c.b.toLocaleString('th-TH')}</b> <span style="opacity:.55;">${p.toFixed(1)}%</span></span>
       </div>
       <div style="height:8px;border-radius:99px;background:${CONFIG.background_color};overflow:hidden;"><i style="display:block;height:100%;width:${p}%;background:${c.color};border-radius:99px;"></i></div>
     </div>`; }).join('');
   const kpi = (label, val, color) => `<div style="flex:1;min-width:130px;background:${CONFIG.background_color};border-radius:14px;padding:12px 14px;">
-     <div style="font-size:${CONFIG.font_size*.78}px;color:${CONFIG.text_color};opacity:.65;">${label}</div>
-     <div class="num" style="font-family:${CONFIG.font_family};font-weight:800;font-size:${CONFIG.font_size*1.1}px;color:${color};">${val}</div></div>`;
+     <div style="font-size:${fs(.78)}px;color:${CONFIG.text_color};opacity:.65;">${label}</div>
+     <div class="num" style="font-family:${CONFIG.font_family};font-weight:800;font-size:${fs(1.1)}px;color:${color};">${val}</div></div>`;
   return `
   <div class="rounded-2xl p-4 md:p-6 shadow-lg mb-6" style="background-color:${CONFIG.surface_color};">
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
-      <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">💰 ภาพรวมงบประมาณ ${S.year}</h2>
-      <span style="font-size:${CONFIG.font_size*.78}px;color:${CONFIG.text_color};opacity:.55;">รายงาน NFMA55 · ณ ${S.updated}</span>
+      <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">💰 ภาพรวมงบประมาณ ${S.year}</h2>
+      <span style="font-size:${fs(.78)}px;color:${CONFIG.text_color};opacity:.55;">รายงาน NFMA55 · ณ ${S.updated}</span>
     </div>
     <div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap;">
       <div style="position:relative;width:150px;height:150px;flex:none;border-radius:50%;background:conic-gradient(${stops});box-shadow:0 6px 18px rgba(0,0,0,.12);">
         <div style="position:absolute;inset:27px;border-radius:50%;background:${CONFIG.surface_color};display:flex;flex-direction:column;align-items:center;justify-content:center;">
-          <span style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.68}px;color:${CONFIG.text_color};opacity:.6;">เบิกจ่ายแล้ว</span>
-          <span style="font-family:${CONFIG.font_family};font-weight:800;font-size:${CONFIG.font_size*1.6}px;color:${CONFIG.primary_color};line-height:1;">${usedPct}%</span>
+          <span style="font-family:${CONFIG.font_family};font-size:${fs(.75)}px;color:${CONFIG.text_color};opacity:.6;">เบิกจ่ายแล้ว</span>
+          <span style="font-family:${CONFIG.font_family};font-weight:800;font-size:${fs(1.6)}px;color:${CONFIG.primary_color};line-height:1;">${usedPct}%</span>
         </div>
       </div>
       <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:9px;">${bars}</div>
@@ -1177,13 +1394,13 @@ function renderBudgetScreen() {
   let items = BUDGET_ITEMS.map(i => ({ ...i, r:i.b-i.u, p:i.b?i.u/i.b*100:0 }));
   if (budgetItemsFilter !== 'all') items = items.filter(i => i.c === budgetItemsFilter);
   items.sort((a,b) => b.b - a.b);
-  const chip = (k,label) => `<button class="bchip" data-bf="${k}" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.78}px;font-weight:700;border:1px solid ${budgetItemsFilter===k?CONFIG.primary_color:'#e2e8f0'};background-color:${budgetItemsFilter===k?CONFIG.primary_color:CONFIG.surface_color};color:${budgetItemsFilter===k?'#fff':CONFIG.text_color};border-radius:999px;padding:6px 12px;cursor:pointer;">${label}</button>`;
+  const chip = (k,label) => `<button class="bchip" data-bf="${k}" style="font-family:${CONFIG.font_family};font-size:${fs(.78)}px;font-weight:700;border:1px solid ${budgetItemsFilter===k?CONFIG.primary_color:'#e2e8f0'};background-color:${budgetItemsFilter===k?CONFIG.primary_color:CONFIG.surface_color};color:${budgetItemsFilter===k?'#fff':CONFIG.text_color};border-radius:999px;padding:6px 12px;cursor:pointer;">${label}</button>`;
   const chips = chip('all','ทุกหมวด') + order.filter(k => BUDGET_ITEMS.some(i=>i.c===k)).map(k => chip(k, catLabel(k))).join('');
   const rows = items.map(r => {
     const col = catColor(r.c), over = r.r < 0;
     return `<tr style="border-bottom:1px solid ${CONFIG.background_color};">
       <td style="padding:9px 12px;">
-        <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col};margin-right:7px;vertical-align:middle;"></span>${r.n}${r.carry?' <span style="font-size:.62rem;color:#94a3b8;border:1px solid #e2e8f0;border-radius:4px;padding:0 4px;">เหลื่อมปี</span>':''}</td>
+        <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col};margin-right:7px;vertical-align:middle;"></span>${r.n}${r.carry?' <span style="font-size:.75rem;color:#94a3b8;border:1px solid #e2e8f0;border-radius:4px;padding:0 4px;">เหลื่อมปี</span>':''}</td>
       <td style="padding:9px 12px;text-align:right;white-space:nowrap;" class="num">${baht(r.b)}</td>
       <td style="padding:9px 12px;text-align:right;white-space:nowrap;" class="num">${baht(r.u)}</td>
       <td style="padding:9px 12px;text-align:right;white-space:nowrap;${over?'color:#ef4444;font-weight:700;':''}" class="num">${baht(r.r)}</td>
@@ -1196,18 +1413,18 @@ function renderBudgetScreen() {
       <header class="sticky top-0 z-20 shadow-lg" style="background:linear-gradient(135deg,#ff9f43,#f97316);">
         <div class="max-w-7xl mx-auto px-3 md:px-6 py-2 md:py-4 flex items-center gap-3">
           <button id="budgetBackBtn" class="px-3 md:px-5 py-2 rounded-xl font-bold text-white btn-hover text-sm md:text-base flex-shrink-0" style="font-family:${CONFIG.font_family};background-color:rgba(255,255,255,.25);">← กลับ</button>
-          <h1 class="font-bold text-white truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.4}px;">💰 งบประมาณ ${BUDGET_SUMMARY.year}</h1>
+          <h1 class="font-bold text-white truncate" style="font-family:${CONFIG.font_family};font-size:${fs(1.4)}px;">💰 งบประมาณ ${BUDGET_SUMMARY.year}</h1>
         </div>
       </header>
       <main class="max-w-7xl mx-auto px-3 md:px-6 py-4 md:py-6">
         ${buildBudgetPanel_()}
         <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
           <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
-            <h2 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.25}px;color:${CONFIG.text_color};">📋 รายการงบประมาณ (${items.length})</h2>
+            <h2 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.25)}px;color:${CONFIG.text_color};">📋 รายการงบประมาณ (${items.length})</h2>
             <div class="flex gap-2 flex-wrap" id="budgetChips">${chips}</div>
           </div>
           <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;min-width:560px;font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">
+            <table style="width:100%;border-collapse:collapse;min-width:560px;font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">
               <thead><tr style="background-color:${CONFIG.background_color};">
                 <th style="padding:10px 12px;text-align:left;">รายการ</th>
                 <th style="padding:10px 12px;text-align:right;white-space:nowrap;">งบที่ได้รับ</th>
@@ -1247,7 +1464,7 @@ function renderWelcome() {
           <div style="width:36px;height:36px;background:${bgIcon};border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">${fileIcon}</div>
           <div style="flex:1;min-width:0;">
             <div class="font-bold" style="font-family:${CONFIG.font_family};font-size:.85rem;color:#1e3a8a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ann.title}</div>
-            <div style="font-size:.7rem;color:#64748b;margin-top:2px;">${formatThaiDate(ann.created_at)}</div>
+            <div style="font-size:.75rem;color:#64748b;margin-top:2px;">${formatThaiDate(ann.created_at)}</div>
           </div>
         </div>`;
       }).join('');
@@ -1267,10 +1484,10 @@ function renderWelcome() {
   const num = v => welcomeLoaded ? v : '<span class="loading-pulse">…</span>';
 
   const statusOverviewCards = activeStatuses.map(s => `
-    <div class="rounded-xl p-3 text-center" style="background-color:${CONFIG.background_color};">
+    <div class="stat-card rounded-xl p-3 text-center" style="background-color:${CONFIG.background_color};border-top:3px solid ${s.color};">
       <div style="font-size:1.3rem;">${s.icon}</div>
       <div class="font-black" style="font-size:1.5rem;color:${s.color};">${num(statusCounts[s.id]||0)}</div>
-      <div style="font-size:.65rem;color:${CONFIG.text_color};opacity:.75;font-family:${CONFIG.font_family};line-height:1.2;">${s.name}</div>
+      <div style="font-size:.75rem;color:${CONFIG.text_color};opacity:.75;font-family:${CONFIG.font_family};line-height:1.2;">${s.name}</div>
     </div>`).join('');
 
   const debtOverviewCards = [
@@ -1279,10 +1496,10 @@ function renderWelcome() {
     ['⏰', dueSoonDebts,  '#ea580c', 'ใกล้ครบกำหนด'],
     ['✅', returnedDebts, '#16a34a', 'คืนแล้ว']
   ].map(([icon,val,color,label])=>`
-    <div class="rounded-xl p-3 text-center" style="background-color:${CONFIG.background_color};">
+    <div class="stat-card rounded-xl p-3 text-center" style="background-color:${CONFIG.background_color};border-top:3px solid ${color};">
       <div style="font-size:1.3rem;">${icon}</div>
       <div class="font-black" style="font-size:1.5rem;color:${color};">${num(val)}</div>
-      <div style="font-size:.65rem;color:${CONFIG.text_color};opacity:.75;font-family:${CONFIG.font_family};">${label}</div>
+      <div style="font-size:.75rem;color:${CONFIG.text_color};opacity:.75;font-family:${CONFIG.font_family};">${label}</div>
     </div>`).join('');
 
   return `
@@ -1293,39 +1510,53 @@ function renderWelcome() {
         <div class="md:w-80 flex-shrink-0">
           <div class="rounded-3xl p-8 shadow-2xl card-animate h-full flex flex-col" style="background-color:${CONFIG.surface_color};">
             <div class="text-center mb-6">
-              <div class="flex justify-center mb-4">
-                <img src="${LOGO_URL}" alt="โลโก้" class="w-24 h-24 rounded-full object-cover shadow-lg" style="border:4px solid ${CONFIG.primary_color};">
+              <div class="welcome-logo-wrap flex justify-center mb-4">
+                <img src="${LOGO_URL}" alt="โลโก้" class="welcome-logo w-24 h-24 rounded-full object-cover shadow-lg" style="border:4px solid ${CONFIG.primary_color};">
               </div>
-              <h1 class="font-bold mb-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.5}px;color:${CONFIG.text_color};line-height:1.3;">ระบบติดตาม<br>เอกสารการเงิน</h1>
-              <p class="font-medium" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};opacity:.7;">${CONFIG.college_name}</p>
+              <h1 class="font-bold mb-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.5)}px;color:${CONFIG.text_color};line-height:1.3;">ระบบติดตาม<br>เอกสารการเงิน</h1>
+              <p class="font-medium" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};opacity:.7;">${CONFIG.college_name}</p>
               <div class="mt-4 rounded-xl p-3 text-left" style="background-color:#fef2f2;border:1px solid #fecaca;">
-                <p style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.72}px;color:#991b1b;line-height:1.5;">⚠️ ข้อมูลทั้งหมดในระบบนี้เป็นข้อมูลภายในของวิทยาลัยฯ ห้ามคัดลอก ดัดแปลง หรือเผยแพร่โดยไม่ได้รับอนุญาต มีความผิดและมีผลทางกฎหมาย</p>
+                <p style="font-family:${CONFIG.font_family};font-size:${fs(.75)}px;color:#991b1b;line-height:1.5;">⚠️ ข้อมูลทั้งหมดในระบบนี้เป็นข้อมูลภายในของวิทยาลัยฯ ห้ามคัดลอก ดัดแปลง หรือเผยแพร่โดยไม่ได้รับอนุญาต มีความผิดและมีผลทางกฎหมาย</p>
               </div>
             </div>
             <div class="flex flex-col">
               <div id="menuSection" class="space-y-3">
-                <button id="viewPublicBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">🔍 ติดตามสถานะเอกสาร</button>
-                <button id="loginStaffBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">🔐 เข้าสู่ระบบเจ้าหน้าที่</button>
+                <button id="viewPublicBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">🔍 ติดตามสถานะเอกสาร</button>
+                <button id="loginStaffBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">🔐 เข้าสู่ระบบเจ้าหน้าที่</button>
+                <button id="loginPinBtn" class="w-full py-1" style="font-family:${CONFIG.font_family};font-size:14px;color:${CONFIG.text_color};background:none;border:0;opacity:.75;text-decoration:underline;">เข้าด้วย PIN</button>
+              </div>
+              <div id="pinSection" class="hidden space-y-3">
+                <div>
+                  <label class="block font-bold mb-1.5 text-center" for="pinCode" style="font-family:${CONFIG.font_family};font-size:16px;color:${CONFIG.text_color};">PIN 6 หลัก</label>
+                  <!-- ช่องกรอกจริงช่องเดียววางทับ 6 กล่องที่เห็น คีย์บอร์ดตัวเลข การวาง การลบ และการเติมรหัสของ iPhone จึงทำงานตามปกติ -->
+                  <div style="position:relative;display:flex;gap:8px;justify-content:center;">
+                    ${[0,1,2,3,4,5].map(i => `<div class="pin-box" style="flex:1;max-width:52px;height:56px;border:2px solid ${CONFIG.primary_color};border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:${CONFIG.text_color};"></div>`).join('')}
+                    <input type="text" id="pinCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;caret-color:transparent;">
+                  </div>
+                </div>
+                <div id="pinError" class="hidden p-3 rounded-xl font-bold text-sm" style="background-color:#fee2e2;color:#991b1b;font-family:${CONFIG.font_family};"></div>
+                <button id="doPinBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};font-size:16px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">เข้าสู่ระบบ</button>
+                <button id="backFromPinBtn" class="w-full btn-hover py-3 rounded-xl font-medium" style="font-family:${CONFIG.font_family};font-size:16px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">← กลับ</button>
               </div>
               <div id="loginSection" class="hidden space-y-3">
                 <div>
-                  <label class="block font-bold mb-1.5" for="username" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">ชื่อผู้ใช้</label>
+                  <label class="block font-bold mb-1.5" for="username" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">ชื่อผู้ใช้</label>
                   <input type="text" id="username" autocomplete="username" class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
                 </div>
                 <div>
-                  <label class="block font-bold mb-1.5" for="password" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">รหัสผ่าน</label>
+                  <label class="block font-bold mb-1.5" for="password" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">รหัสผ่าน</label>
                   <input type="password" id="password" autocomplete="current-password" class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
                 </div>
                 <div id="loginError" class="hidden p-3 rounded-xl font-bold text-sm" style="background-color:#fee2e2;color:#991b1b;font-family:${CONFIG.font_family};">❌ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</div>
                 <button id="doLoginBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">เข้าสู่ระบบ</button>
-                <button id="backBtn" class="w-full btn-hover py-3 rounded-xl font-medium" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">← กลับ</button>
+                <button id="backBtn" class="w-full btn-hover py-3 rounded-xl font-medium" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">← กลับ</button>
               </div>
               <div id="passcodeSection" class="hidden space-y-3">
-                <label class="block font-bold mb-1 text-center" for="publicPasscode" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">🔒 กรอกรหัสเพื่อเข้าดูสถานะ</label>
-                <input type="password" id="publicPasscode" inputmode="numeric" maxlength="10" autocomplete="off" class="w-full px-4 py-3 rounded-xl border-2 text-center font-bold tracking-widest" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.2}px;border-color:${CONFIG.primary_color};">
+                <label class="block font-bold mb-1 text-center" for="publicPasscode" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">🔒 กรอกรหัสเพื่อเข้าดูสถานะ</label>
+                <input type="password" id="publicPasscode" inputmode="numeric" maxlength="10" autocomplete="off" class="w-full px-4 py-3 rounded-xl border-2 text-center font-bold tracking-widest" style="font-family:${CONFIG.font_family};font-size:${fs(1.2)}px;border-color:${CONFIG.primary_color};">
                 <div id="passcodeError" class="hidden p-3 rounded-xl font-bold text-sm text-center" style="background-color:#fee2e2;color:#991b1b;font-family:${CONFIG.font_family};">❌ รหัสไม่ถูกต้อง</div>
                 <button id="doPasscodeBtn" class="w-full btn-hover py-3.5 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">เข้าดูสถานะ</button>
-                <button id="backFromPasscodeBtn" class="w-full btn-hover py-3 rounded-xl font-medium" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">← กลับ</button>
+                <button id="backFromPasscodeBtn" class="w-full btn-hover py-3 rounded-xl font-medium" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};background-color:${CONFIG.background_color};">← กลับ</button>
               </div>
               ${buildBudgetDonut_()}
             </div>
@@ -1339,7 +1570,7 @@ function renderWelcome() {
           <div class="rounded-2xl p-5 card-animate flex-1" style="background:rgba(255,255,255,.15);">
             <div class="flex items-center gap-2 mb-3">
               <span>📢</span>
-              <h2 class="font-bold text-white" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.1}px;">ประกาศและเอกสารแนบ</h2>
+              <h2 class="font-bold text-white" style="font-family:${CONFIG.font_family};font-size:${fs(1.1)}px;">ประกาศและเอกสารแนบ</h2>
             </div>
             <div class="space-y-2" style="max-height:260px;overflow-y:auto;">${annCards}</div>
           </div>
@@ -1348,7 +1579,7 @@ function renderWelcome() {
           <div class="rounded-2xl p-5 card-animate shadow-lg" style="background-color:${CONFIG.surface_color};">
             <div class="flex items-center gap-2 mb-3">
               <span>📊</span>
-              <h2 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.1}px;color:${CONFIG.text_color};">ภาพรวมสถานะเอกสารและลูกหนี้${fyInfo.current ? ` <span style="font-weight:600;opacity:.6;font-size:.85em;">· ปีงบ ${fyInfo.current}</span>` : ''}</h2>
+              <h2 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.1)}px;color:${CONFIG.text_color};">ภาพรวมสถานะเอกสารและลูกหนี้${fyInfo.current ? ` <span style="font-weight:600;opacity:.6;">· ปีงบ ${fyInfo.current}</span>` : ''}</h2>
             </div>
             <p class="text-xs mb-2 font-medium" style="color:${CONFIG.text_color};opacity:.6;font-family:${CONFIG.font_family};">สถานะเอกสาร (ไม่รวมที่จัดเก็บแล้ว)</p>
             <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-4">${statusOverviewCards}</div>
@@ -1365,6 +1596,11 @@ function renderLoadingOverlay() {
     <div class="spinner-dark mb-4"></div>
     <p style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.6;">กำลังโหลดข้อมูลจาก Google Sheets...</p>
   </div>`;
+}
+
+// file_url ของเอกสารที่รับจากมือถือ = ลิงก์รูปทุกหน้าคั่นด้วยช่องว่าง รับเฉพาะ https กันลิงก์ javascript: ที่ใส่มาเอง
+function docPhotoUrls_(doc) {
+  return String(doc.file_url || '').split(/\s+/).filter(u => /^https:\/\/\S+$/.test(u));
 }
 
 function renderDocRow(doc, isStaff) {
@@ -1386,14 +1622,15 @@ function renderDocRow(doc, isStaff) {
     <div class="doc-row-click rounded-xl px-3 py-2 md:px-4 md:py-3 card-animate flex items-center gap-2 md:gap-3 flex-wrap md:flex-nowrap cursor-pointer"
          data-id="${doc.__backendId}"
          style="background-color:${rowBg};border:${rowBorder};transition:transform .2s ease,box-shadow .2s ease;">
-      <span class="px-3 py-1 rounded-full text-xs font-bold text-white flex-shrink-0" style="background-color:${CONFIG.primary_color};">${doc.document_number}</span>
+      <span class="px-3 py-1 rounded-full text-xs font-bold text-white flex-shrink-0" style="background-color:${CONFIG.primary_color};">${escHtml_(doc.document_number)}</span>
       ${pendingBadge}
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};">${doc.title}</h3>
-          <span class="font-bold flex-shrink-0" style="font-size:${CONFIG.font_size*.85}px;color:${CONFIG.text_color};opacity:.85;">จาก: ${doc.sender}</span>
+          <h3 class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};">${escHtml_(doc.title)}</h3>
+          <span class="font-bold flex-shrink-0" style="font-size:${fs(.85)}px;color:${CONFIG.text_color};opacity:.85;">จาก: ${escHtml_(doc.sender)}</span>
+          ${isStaff ? docPhotoUrls_(doc).map((u, i) => `<button class="doc-photo font-bold flex-shrink-0" data-url="${escHtml_(u)}" style="font-size:${fs(.85)}px;color:${CONFIG.primary_color};text-decoration:underline;">📷 ${i ? 'หน้า ' + (i + 1) : 'รูป'}</button>`).join('') : ''}
         </div>
-        <p class="text-xs opacity-60 truncate" style="color:${CONFIG.text_color};">${doc.item}</p>
+        <p class="text-xs opacity-60 truncate" style="color:${CONFIG.text_color};">${escHtml_(doc.item)}</p>
       </div>
       <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold text-white flex-shrink-0" style="background-color:${displayStatus.color};">${displayStatus.icon} ${displayStatus.name}</span>
       <span class="text-xs opacity-50 flex-shrink-0 whitespace-nowrap" style="color:${CONFIG.text_color};">${formatThaiDate(doc.created_at)}</span>
@@ -1412,9 +1649,9 @@ function renderDocPagination(totalItems, suffix='') {
         แสดง ${startItem}-${endItem} จาก ${totalItems} รายการ
       </p>
       <div class="flex items-center gap-2">
-        <button id="docPrevBtn${suffix}" ${docCurrentPage<=1?'disabled':''} class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background-color:${CONFIG.background_color};color:${CONFIG.text_color};${docCurrentPage<=1?'opacity:.4;cursor:not-allowed;':''}">← ก่อนหน้า</button>
-        <span class="font-bold px-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">หน้า ${docCurrentPage} / ${totalPages}</span>
-        <button id="docNextBtn${suffix}" ${docCurrentPage>=totalPages?'disabled':''} class="px-4 py-2 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});${docCurrentPage>=totalPages?'opacity:.4;cursor:not-allowed;':''}">ถัดไป →</button>
+        <button id="docPrevBtn${suffix}" ${docCurrentPage<=1?'disabled':''} class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background-color:${CONFIG.background_color};color:${CONFIG.text_color};${docCurrentPage<=1?'opacity:.4;cursor:not-allowed;':''}">← ก่อนหน้า</button>
+        <span class="font-bold px-2" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">หน้า ${docCurrentPage} / ${totalPages}</span>
+        <button id="docNextBtn${suffix}" ${docCurrentPage>=totalPages?'disabled':''} class="px-4 py-2 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});${docCurrentPage>=totalPages?'opacity:.4;cursor:not-allowed;':''}">ถัดไป →</button>
       </div>
     </div>`;
 }
@@ -1430,15 +1667,93 @@ function renderDebtPagination(totalItems, suffix='') {
         แสดง ${startItem}-${endItem} จาก ${totalItems} รายการ
       </p>
       <div class="flex items-center gap-2">
-        <button id="debtPrevBtn${suffix}" ${debtCurrentPage<=1?'disabled':''} class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background-color:${CONFIG.background_color};color:${CONFIG.text_color};${debtCurrentPage<=1?'opacity:.4;cursor:not-allowed;':''}">← ก่อนหน้า</button>
-        <span class="font-bold px-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">หน้า ${debtCurrentPage} / ${totalPages}</span>
-        <button id="debtNextBtn${suffix}" ${debtCurrentPage>=totalPages?'disabled':''} class="px-4 py-2 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});${debtCurrentPage>=totalPages?'opacity:.4;cursor:not-allowed;':''}">ถัดไป →</button>
+        <button id="debtPrevBtn${suffix}" ${debtCurrentPage<=1?'disabled':''} class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background-color:${CONFIG.background_color};color:${CONFIG.text_color};${debtCurrentPage<=1?'opacity:.4;cursor:not-allowed;':''}">← ก่อนหน้า</button>
+        <span class="font-bold px-2" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">หน้า ${debtCurrentPage} / ${totalPages}</span>
+        <button id="debtNextBtn${suffix}" ${debtCurrentPage>=totalPages?'disabled':''} class="px-4 py-2 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});${debtCurrentPage>=totalPages?'opacity:.4;cursor:not-allowed;':''}">ถัดไป →</button>
       </div>
     </div>`;
 }
 
+// ยืม / ใช้จริง / คืน — ยอดคืนคำนวณจากยืมลบใช้จริงทุกครั้ง ไม่เก็บแยก ตัวเลขจึงไม่มีวันขัดกัน
+// diff > 0 = คืนเงิน, diff < 0 = เบิกเพิ่ม, actual = null = ยังไม่ล้างหนี้
+function debtSettle_(d) {
+  const borrowed = parseFloat(d.amount) || 0;
+  const raw = d.actual_amount;
+  const actual = raw === '' || raw === null || raw === undefined || isNaN(parseFloat(raw)) ? null : parseFloat(raw);
+  return { borrowed, actual, diff: actual === null ? null : Math.round((borrowed - actual) * 100) / 100 };
+}
+const thb_ = n => Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// '' = ไม่ได้กรอก, null = กรอกแต่ไม่ใช่ตัวเลข (รับคอมมาได้)
+function parseBaht_(text) {
+  const s = String(text || '').replace(/,/g, '').trim();
+  if (!s) return '';
+  return /^\d+(\.\d{1,2})?$/.test(s) ? parseFloat(s) : null;
+}
+
+// แก้ยอดใช้จริงและหมายเหตุของลูกหนี้ — แสดงยอดคืน/เบิกเพิ่มทันทีระหว่างพิมพ์
+function showDebtSettleModal_(rec) {
+  const modal = document.createElement('div');
+  modal.className = 'fixed inset-0 flex items-center justify-center z-50 p-4';
+  modal.style.backgroundColor = 'rgba(0,0,0,0.6)';
+  const font = `font-family:${CONFIG.font_family};`;
+  modal.innerHTML = `
+    <div class="rounded-2xl p-6 max-w-md w-full card-animate" style="${font}background-color:${CONFIG.surface_color};color:${CONFIG.text_color};">
+      <h3 class="font-bold mb-1" style="font-size:20px;">📝 ใช้จริง / หมายเหตุ</h3>
+      <p class="mb-4" style="opacity:.7;"><span class="dsName"></span> · ยืม ${thb_(debtSettle_(rec).borrowed)} ฿</p>
+      <label class="block font-bold mb-1" for="dsActual">ใช้จริง (บาท) เว้นว่างถ้ายังไม่ล้างหนี้</label>
+      <input type="text" id="dsActual" inputmode="decimal" class="w-full px-4 py-3 rounded-xl border-2" style="${font}font-size:16px;border-color:${CONFIG.primary_color};">
+      <p id="dsPreview" class="mt-2 font-bold" style="min-height:1.5em;"></p>
+      <label class="block font-bold mb-1 mt-3" for="dsNote">หมายเหตุ</label>
+      <textarea id="dsNote" rows="3" class="w-full px-4 py-3 rounded-xl border-2" style="${font}font-size:16px;border-color:${CONFIG.primary_color};"></textarea>
+      <div class="flex gap-3 mt-4">
+        <button id="dsSave" class="flex-1 py-3 px-4 rounded-xl font-bold text-white btn-hover" style="${font}background-color:${CONFIG.primary_color};">💾 บันทึก</button>
+        <button id="dsCancel" class="flex-1 py-3 px-4 rounded-xl font-bold btn-hover" style="${font}background-color:${CONFIG.background_color};color:${CONFIG.text_color};">ยกเลิก</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const q = sel => modal.querySelector(sel);
+  q('.dsName').textContent = rec.name;
+  const actualEl = q('#dsActual'), noteEl = q('#dsNote'), preview = q('#dsPreview');
+  const s0 = debtSettle_(rec);
+  actualEl.value = s0.actual === null ? '' : String(s0.actual);
+  noteEl.value = rec.note || '';
+  const update = () => {
+    const v = parseBaht_(actualEl.value);
+    if (v === null) { preview.textContent = 'ใส่เป็นตัวเลข เช่น 27000 หรือ 27,000.50'; preview.style.color = '#dc2626'; return; }
+    if (v === '') { preview.textContent = ''; return; }
+    const diff = debtSettle_({ amount: rec.amount, actual_amount: v }).diff;
+    preview.textContent = diff >= 0 ? `คืน ${thb_(diff)} ฿` : `เบิกเพิ่ม ${thb_(-diff)} ฿`;
+    preview.style.color = diff >= 0 ? '#059669' : '#dc2626';
+  };
+  actualEl.oninput = update;
+  update();
+  const close = () => modal.remove();
+  q('#dsCancel').onclick = close;
+  modal.onclick = e => { if (e.target === modal) close(); };
+  q('#dsSave').onclick = async () => {
+    const actual = parseBaht_(actualEl.value);
+    if (actual === null) { actualEl.focus(); return; }
+    const note = noteEl.value.trim();
+    const btn = q('#dsSave');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>กำลังบันทึก...';
+    const now = new Date().toISOString();
+    const res = await GAS.update({ ...rec, actual_amount: actual, note, updated_at: now });
+    if (res.ok) {
+      Object.assign(rec, { actual_amount: actual, note, updated_at: now });
+      close();
+      showToast('✅ บันทึกแล้ว');
+      render();
+    } else {
+      btn.disabled = false; btn.innerHTML = '💾 บันทึก';
+      showToast('❌ บันทึกไม่สำเร็จ: ' + (res.error || ''), 'error');
+    }
+  };
+  actualEl.focus();
+}
+
 function renderDebtCard(debt, isStaff) {
   const status = getDebtStatus(debt.due_date, debt.returned);
+  const settle = debtSettle_(debt);
   const isReturned = !!(debt.returned && debt.return_date);
   const isLate = isReturned && new Date(debt.return_date) > new Date(debt.due_date);
 
@@ -1446,15 +1761,15 @@ function renderDebtCard(debt, isStaff) {
   const returnRowBg = isReturned ? (isLate ? 'rgba(239,68,68,.15)' : 'rgba(16,185,129,.2)') : 'transparent';
   const returnRowTextColor = isReturned ? (isLate ? '#ef4444' : '#10b981') : null;
   const returnRowLabelStyle = returnRowTextColor
-    ? `font-size:${CONFIG.font_size*.85}px;color:${returnRowTextColor};opacity:.85;`
-    : `font-size:${CONFIG.font_size*.85}px;opacity:.7;`;
+    ? `font-size:${fs(.85)}px;color:${returnRowTextColor};opacity:.85;`
+    : `font-size:${fs(.85)}px;opacity:.7;`;
   const returnRowValueStyle = returnRowTextColor
-    ? `font-size:${CONFIG.font_size*1.05}px;color:${returnRowTextColor};`
-    : `font-size:${CONFIG.font_size*1.05}px;opacity:.4;`;
+    ? `font-size:${fs(1.05)}px;color:${returnRowTextColor};`
+    : `font-size:${fs(1.05)}px;opacity:.4;`;
   const returnRowValueText = isReturned ? formatThaiDate(debt.return_date) : 'ยังไม่คืน';
 
   const bi = budgetInfo_(debt.budget);
-  const budgetBadge = `<span class="px-2 py-1 rounded-full font-bold text-white" style="font-size:${CONFIG.font_size*.8}px;background-color:${bi.color};">🏷️ ${bi.short}</span>`;
+  const budgetBadge = `<span class="px-2 py-1 rounded-full font-bold text-white" style="font-size:${fs(.8)}px;background-color:${bi.color};">🏷️ ${bi.short}</span>`;
 
   const controls = isStaff ? `
     <div class="flex flex-col gap-2 flex-shrink-0">
@@ -1467,39 +1782,49 @@ function renderDebtCard(debt, isStaff) {
         ${debt.budget && !BUDGET_OPTIONS.some(b => b.name === debt.budget) ? `<option value="${escHtml_(debt.budget)}" selected>🏷️ ${escHtml_(debt.budget)} (หมวดเก่า)</option>` : ''}
         <option value="" ${!debt.budget?'selected':''}>🏷️ ${BUDGET_UNSET}</option>
       </select>
+      <button class="edit-debt-settle px-3 py-2 rounded-xl text-sm font-bold btn-hover" data-id="${debt.__backendId}" style="background-color:#fff;color:${CONFIG.primary_color};border:2px solid ${CONFIG.primary_color};">📝 ใช้จริง / หมายเหตุ</button>
       <button class="delete-debt px-3 py-2 rounded-xl text-sm font-bold text-white btn-hover" data-id="${debt.__backendId}" style="background-color:#ef4444;">🗑️ ลบ</button>
     </div>` : '';
+  const settleRows = settle.actual === null ? '' : `
+            <div class="mt-2 pt-2" style="border-top:1px solid rgba(0,0,0,.08);font-size:${fs(.9)}px;">
+              <div class="flex justify-between gap-3"><span style="opacity:.7;">ใช้จริง</span><b>${thb_(settle.actual)} ฿</b></div>
+              <div class="flex justify-between gap-3" style="color:${settle.diff >= 0 ? '#059669' : '#dc2626'};"><span>${settle.diff >= 0 ? 'คืน' : 'เบิกเพิ่ม'}</span><b>${thb_(Math.abs(settle.diff))} ฿</b></div>
+            </div>`;
+  const noteRow = isStaff && debt.note
+    ? `<p class="mt-2 p-2 rounded-lg" style="font-size:${fs(.9)}px;background-color:rgba(255,255,255,.7);white-space:pre-wrap;">📝 ${escHtml_(debt.note)}</p>`
+    : '';
 
   return `
     <div class="rounded-xl p-5 card-animate" style="background-color:${status.bg};">
       <div class="flex flex-col md:flex-row md:items-stretch gap-4">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-2 flex-wrap">
-            <span class="px-3 py-1.5 rounded-full font-bold text-white" style="font-size:${CONFIG.font_size*.95}px;background-color:${status.color};">${status.label}</span>
-            <span class="font-bold" style="font-size:${CONFIG.font_size*.95}px;">${debt.contract_number}</span>
+            <span class="px-3 py-1.5 rounded-full font-bold text-white" style="font-size:${fs(.95)}px;background-color:${status.color};">${status.label}</span>
+            <span class="font-bold" style="font-size:${fs(.95)}px;">${escHtml_(debt.contract_number)}</span>
             ${budgetBadge}
-            ${isLate?`<span class="px-3 py-1.5 rounded-full font-bold text-white" style="font-size:${CONFIG.font_size*.85}px;background-color:#ef4444;">⚠️ คืนเงินช้ากว่ากำหนด</span>`:''}
+            ${isLate?`<span class="px-3 py-1.5 rounded-full font-bold text-white" style="font-size:${fs(.85)}px;background-color:#ef4444;">⚠️ คืนเงินช้ากว่ากำหนด</span>`:''}
           </div>
-          <h3 class="font-bold mb-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.35}px;">${debt.name}</h3>
-          <p style="font-size:${CONFIG.font_size}px;opacity:.85;">${debt.item}</p>
+          <h3 class="font-bold mb-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.35)}px;">${escHtml_(debt.name)}</h3>
+          <p style="font-size:${fs(1)}px;opacity:.85;">${escHtml_(debt.item)}</p>
+          ${noteRow}
           ${controls ? `<div class="mt-3">${controls}</div>` : ''}
         </div>
 
-        <div class="flex items-center justify-center rounded-xl px-6 md:w-56 flex-shrink-0" style="background-color:rgba(255,255,255,.8);">
-          <div class="text-center">
-            <p class="font-bold mb-1" style="font-size:${CONFIG.font_size*.9}px;opacity:.7;">จำนวนเงิน</p>
-            <p class="font-black" style="font-size:${CONFIG.font_size*1.7}px;">${parseFloat(debt.amount).toLocaleString('th-TH',{minimumFractionDigits:2})} ฿</p>
+        <div class="flex items-center justify-center rounded-xl px-6 py-3 md:w-56 flex-shrink-0" style="background-color:rgba(255,255,255,.8);">
+          <div class="text-center w-full">
+            <p class="font-bold mb-1" style="font-size:${fs(.9)}px;opacity:.7;">${settle.actual === null ? 'จำนวนเงิน' : 'ยืม'}</p>
+            <p class="font-black" style="font-size:${fs(1.7)}px;">${thb_(settle.borrowed)} ฿</p>${settleRows}
           </div>
         </div>
 
         <div class="rounded-xl overflow-hidden md:w-56 flex-shrink-0 flex flex-col" style="background-color:rgba(255,255,255,.8);">
           <div class="flex items-center justify-between px-4 py-2 flex-1">
-            <p class="font-bold" style="font-size:${CONFIG.font_size*.85}px;opacity:.7;">วันที่ยืม</p>
-            <p class="font-black" style="font-size:${CONFIG.font_size*1.05}px;">${formatThaiDate(debt.borrow_date)}</p>
+            <p class="font-bold" style="font-size:${fs(.85)}px;opacity:.7;">วันที่ยืม</p>
+            <p class="font-black" style="font-size:${fs(1.05)}px;">${formatThaiDate(debt.borrow_date)}</p>
           </div>
           <div class="flex items-center justify-between px-4 py-2 flex-1" style="border-top:1px solid rgba(0,0,0,.06);">
-            <p class="font-bold" style="font-size:${CONFIG.font_size*.85}px;opacity:.7;">ครบกำหนด</p>
-            <p class="font-black" style="font-size:${CONFIG.font_size*1.05}px;">${formatThaiDate(debt.due_date)}</p>
+            <p class="font-bold" style="font-size:${fs(.85)}px;opacity:.7;">ครบกำหนด</p>
+            <p class="font-black" style="font-size:${fs(1.05)}px;">${formatThaiDate(debt.due_date)}</p>
           </div>
           <div class="flex items-center justify-between px-4 py-2 flex-1" style="border-top:1px solid rgba(0,0,0,.06);background-color:${returnRowBg};">
             <p class="font-bold" style="${returnRowLabelStyle}">วันที่คืน</p>
@@ -1524,13 +1849,13 @@ function renderHeader(isStaff) {
         <div class="flex items-center gap-2 md:gap-3 min-w-0">
           <img src="${LOGO_URL}" alt="โลโก้" class="w-9 h-9 md:w-12 md:h-12 rounded-full object-cover flex-shrink-0" style="border:2px solid rgba(255,255,255,.6);">
           <div class="min-w-0">
-            <h1 class="font-bold text-white truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.5}px;">${CONFIG.system_title}</h1>
-            <p class="text-white opacity-90 truncate hidden sm:block" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;">${CONFIG.college_name}</p>
+            <h1 class="font-bold text-white truncate" style="font-family:${CONFIG.font_family};font-size:${fs(1.5)}px;">${CONFIG.system_title}</h1>
+            <p class="text-white opacity-90 truncate hidden sm:block" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;">${CONFIG.college_name}</p>
           </div>
         </div>
         <div class="flex items-center gap-2 md:gap-4 flex-shrink-0">
           <div id="${clockId}" class="text-white text-center hidden sm:block">
-            <div class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.1}px;">--:--:--</div>
+            <div class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.1)}px;">--:--:--</div>
             <div class="text-sm opacity-90" style="font-family:${CONFIG.font_family};">-- --- ----</div>
           </div>
           ${btn}
@@ -1552,6 +1877,7 @@ function renderStatusSummary(isStaff) {
   const extraBtns = isStaff ? `
     ${budgetBtnHtml}
     ${budgetUploadHtml}
+    <button id="statementBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#16a34a,#15803d);">🏦 อัปโหลด statement</button><input type="file" id="statementFile" accept=".xls,.xlsx" hidden>
     <button id="manageAnnBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#8b5cf6,#6366f1);">📢 จัดการประกาศ</button>
     <button id="importDataBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#10b981,#059669);">🔄 รีเฟรช</button>
     <button id="summaryBtn"    class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.accent_color},${CONFIG.primary_color});">📸 รายงานสรุป</button>`
@@ -1560,7 +1886,7 @@ function renderStatusSummary(isStaff) {
   return `
     <div class="rounded-2xl p-4 md:p-6 shadow-lg mb-6" style="background-color:${CONFIG.surface_color};">
       <div class="flex justify-between items-center mb-4 gap-3 flex-wrap">
-        <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📊 สรุปสถานะเอกสาร</h2>
+        <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📊 สรุปสถานะเอกสาร</h2>
         <div class="flex gap-2 md:gap-3 flex-wrap">${extraBtns}</div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 md:gap-4 mb-4">
@@ -1571,7 +1897,7 @@ function renderStatusSummary(isStaff) {
           return `
           <button class="${btnClass} rounded-2xl p-3 md:p-5 text-center shadow-lg btn-hover" data-status="${s.id}" style="background-color:${CONFIG.background_color};border:2px solid ${borderColor};transition:all .3s ease;${ring}">
             <div class="text-3xl md:text-4xl mb-1 md:mb-2">${s.icon}</div>
-            <div class="font-black mb-1 md:mb-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*2}px;color:${s.color};">${statusCounts[s.id]||0}</div>
+            <div class="font-black mb-1 md:mb-2" style="font-family:${CONFIG.font_family};font-size:${fs(2)}px;color:${s.color};">${statusCounts[s.id]||0}</div>
             <div class="font-bold text-xs" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.8;">${s.name}</div>
           </button>`;
         }).join('')}
@@ -1580,7 +1906,7 @@ function renderStatusSummary(isStaff) {
         <div class="flex items-center gap-3">
           <button class="${btnClass} flex items-center gap-3 font-bold btn-hover" data-status="6" style="color:${CONFIG.text_color};">
             <span class="text-2xl">🗂️</span>
-            <span style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;">เสร็จสิ้น จัดเก็บแล้ว</span>
+            <span style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;">เสร็จสิ้น จัดเก็บแล้ว</span>
             <span class="px-3 py-1 rounded-full text-sm font-black text-white" style="background-color:#6366f1;">${archivedCount}</span>
           </button>
         </div>
@@ -1594,7 +1920,7 @@ function renderStatusSummary(isStaff) {
 function renderDocFilter(suffix='') {
   return `
     <div class="flex gap-3 flex-wrap">
-      <select id="docFilterType${suffix}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;border-color:${CONFIG.primary_color};color:${CONFIG.text_color};">
+      <select id="docFilterType${suffix}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;border-color:${CONFIG.primary_color};color:${CONFIG.text_color};">
         <option value="all"     ${docFilterType==='all'    ?'selected':''}>ทั้งหมด</option>
         <option value="daily"   ${docFilterType==='daily'  ?'selected':''}>รายวัน</option>
         <option value="monthly" ${docFilterType==='monthly'?'selected':''}>รายเดือน</option>
@@ -1606,7 +1932,7 @@ function renderDocFilter(suffix='') {
 
 function renderDebtFilter(id) {
   return `
-    <select id="${id}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;border-color:${CONFIG.accent_color};color:${CONFIG.text_color};">
+    <select id="${id}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;border-color:${CONFIG.accent_color};color:${CONFIG.text_color};">
       <option value="all"      ${debtFilterType==='all'     ?'selected':''}>ทั้งหมด</option>
       <option value="pending"  ${debtFilterType==='pending' ?'selected':''}>ยังไม่คืน</option>
       <option value="returned" ${debtFilterType==='returned'?'selected':''}>คืนแล้ว</option>
@@ -1618,7 +1944,7 @@ function renderDebtFilter(id) {
 // ตัวกรองตามหมวดงบ (ทุกงบ / แต่ละงบ / ไม่ระบุงบ)
 function renderDebtBudgetFilter(id) {
   return `
-    <select id="${id}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;border-color:#7c3aed;color:${CONFIG.text_color};">
+    <select id="${id}" class="px-4 py-2 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;border-color:#7c3aed;color:${CONFIG.text_color};">
       <option value="all" ${debtBudgetFilter==='all'?'selected':''}>🏷️ ทุกงบ</option>
       ${BUDGET_OPTIONS.map(b=>`<option value="${b.name}" ${debtBudgetFilter===b.name?'selected':''}>🏷️ ${b.short}</option>`).join('')}
       <option value="${BUDGET_UNSET}" ${debtBudgetFilter===BUDGET_UNSET?'selected':''}>🏷️ ${BUDGET_UNSET}</option>
@@ -1646,14 +1972,14 @@ function renderYearBar_(isStaff) {
     ? `<button id="closeFyBtn" class="px-4 py-2 rounded-xl font-bold btn-hover text-sm" style="font-family:${CONFIG.font_family};border:2px solid #dc2626;color:#dc2626;background-color:${CONFIG.surface_color};">🗓️ ปิดปีงบ ${fyInfo.current}</button>` : '';
   const archiveNote = viewYear ? `
     <div class="rounded-xl p-3 mt-3 flex items-center justify-between gap-3 flex-wrap" style="background-color:#fef3c7;">
-      <span class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:#92400e;">📁 กำลังดูข้อมูลปีงบ ${viewYear} (ปีเก่า)${isStaff ? ' — แก้ไขได้ แต่จะไม่ส่งแจ้งเตือน' : ' — ดูได้อย่างเดียว'}</span>
+      <span class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:#92400e;">📁 กำลังดูข้อมูลปีงบ ${viewYear} (ปีเก่า)${isStaff ? ' แก้ไขได้ แต่จะไม่ส่งแจ้งเตือน' : ' ดูได้อย่างเดียว'}</span>
       <button class="fy-chip px-3 py-1.5 rounded-lg font-bold text-sm text-white btn-hover" data-year="${fyInfo.current}" style="font-family:${CONFIG.font_family};background-color:#d97706;">↩ กลับปีปัจจุบัน (${fyInfo.current})</button>
     </div>` : '';
   return `
     <div class="rounded-2xl p-4 shadow-lg mb-6" style="background-color:${CONFIG.surface_color};">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;color:${CONFIG.text_color};">ปีงบประมาณ</span>
+          <span class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;color:${CONFIG.text_color};">ปีงบประมาณ</span>
           ${years.map(chip).join('')}
           ${loading}
         </div>
@@ -1676,30 +2002,30 @@ function showCloseFyModal_() {
   const fy = fyInfo.current;
   if (!fy || viewYear) return;
   if (Object.keys(pendingDocChanges).length) {
-    showToast('⚠️ มีการเปลี่ยนสถานะที่ยังไม่บันทึก กรุณาบันทึกหรือยกเลิกก่อน', 'error');
+    showToast('⚠️ สถานะที่เปลี่ยนไว้ยังไม่ได้บันทึก กรุณาบันทึกหรือยกเลิกก่อน', 'error');
     return;
   }
   const isReturned = d => d.returned === true || d.returned === 'TRUE' || d.returned === 'true';
   const notArchived = documents.filter(d => parseInt(d.status) !== 6).length;
   const pending     = debts.filter(d => !isReturned(d)).length;
   const phrase      = 'ปิดปี ' + fy;
-  const li = (txt, color) => `<li style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${color || CONFIG.text_color};line-height:1.6;">${txt}</li>`;
+  const li = (txt, color) => `<li style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${color || CONFIG.text_color};line-height:1.6;">${txt}</li>`;
 
   const modal = document.createElement('div');
   modal.className = 'fixed inset-0 flex items-center justify-center z-50 p-4';
   modal.style.backgroundColor = 'rgba(0,0,0,0.7)';
   modal.innerHTML = `
     <div class="rounded-2xl p-6 w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
-      <h3 class="font-bold mb-4" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">🗓️ ปิดปีงบประมาณ ${fy}</h3>
+      <h3 class="font-bold mb-4" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">🗓️ ปิดปีงบประมาณ ${fy}</h3>
       <ul class="space-y-2 mb-4" style="list-style:disc;padding-left:1.25rem;">
         ${li(`เอกสาร <b>${documents.length}</b> รายการ และลูกหนี้ <b>${debts.length}</b> รายการ จะย้ายไปเก็บเป็น <b>ปีงบ ${fy}</b> (กดดูและแก้ไขย้อนหลังได้)`)}
-        ${notArchived ? li(`เอกสาร <b>${notArchived}</b> รายการที่ยังไม่ถึงสถานะ "จัดเก็บ" จะถูกปรับเป็น <b>จัดเก็บ</b>`, '#b45309') : ''}
-        ${pending ? li(`⚠️ ลูกหนี้ที่ยังไม่คืนเงิน <b>${pending}</b> ราย จะย้ายไปปีงบ ${fy} และ<b>จะไม่ถูกแจ้งเตือนอีก</b> (ยังแก้สถานะได้ในปีเก่า)`, '#dc2626') : ''}
-        ${li(`ปีงบ <b>${fy + 1}</b> จะเริ่มต้นว่าง — ประกาศ และหมวดลูกหนี้ ใช้ร่วมกันทุกปี`)}
+        ${notArchived ? li(`ระบบจะปรับเอกสาร <b>${notArchived}</b> รายการที่ยังไม่จัดเก็บ ให้เป็น <b>จัดเก็บ</b>`, '#b45309') : ''}
+        ${pending ? li(`⚠️ ลูกหนี้ที่ยังไม่คืนเงิน <b>${pending}</b> ราย จะย้ายไปปีงบ ${fy} และ<b>ระบบจะไม่แจ้งเตือนอีก</b> (ยังแก้สถานะได้ในปีเก่า)`, '#dc2626') : ''}
+        ${li(`ปีงบ <b>${fy + 1}</b> จะเริ่มต้นว่าง ส่วนประกาศและหมวดลูกหนี้ใช้ร่วมกันทุกปี`)}
       </ul>
-      <label class="block font-bold mb-1.5" for="closeFyInput" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">พิมพ์ <span style="color:#dc2626;">${phrase}</span> เพื่อยืนยัน</label>
+      <label class="block font-bold mb-1.5" for="closeFyInput" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">พิมพ์ <span style="color:#dc2626;">${phrase}</span> เพื่อยืนยัน</label>
       <input type="text" id="closeFyInput" autocomplete="off" class="w-full px-4 py-3 rounded-xl border-2 mb-3" style="font-family:${CONFIG.font_family};border-color:#dc2626;">
-      <p id="closeFyErr" class="hidden mb-3 font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.85}px;color:#dc2626;"></p>
+      <p id="closeFyErr" class="hidden mb-3 font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.85)}px;color:#dc2626;"></p>
       <div class="flex gap-3">
         <button id="closeFyCancel" class="flex-1 py-3 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};background-color:${CONFIG.background_color};color:${CONFIG.text_color};">ยกเลิก</button>
         <button id="closeFyGo" disabled class="flex-1 py-3 rounded-xl font-bold text-white btn-hover opacity-50" style="font-family:${CONFIG.font_family};background-color:#dc2626;">🗓️ ปิดปีงบ ${fy}</button>
@@ -1727,7 +2053,7 @@ function showCloseFyModal_() {
     if (res.ok) {
       modal.remove();
       fyInfo = { current: res.newYear, archives: [res.closedYear, ...(fyInfo.archives || []).filter(y => y !== res.closedYear)] };
-      showToast(`✅ ปิดปีงบ ${res.closedYear} แล้ว — เริ่มปีงบ ${res.newYear}`);
+      showToast(`✅ ปิดปีงบ ${res.closedYear} แล้ว เริ่มปีงบ ${res.newYear}`);
       refreshData('full');
     } else {
       err.textContent = '❌ ' + (res.error || 'ปิดปีไม่สำเร็จ');
@@ -1757,7 +2083,7 @@ function showDebtCategoryModal_() {
       <div class="flex items-center gap-2 p-3 rounded-xl" style="background-color:${CONFIG.background_color};">
         <span style="width:14px;height:14px;border-radius:4px;background:${c.color};flex:none;"></span>
         <div class="flex-1 min-w-0">
-          <p class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;color:${CONFIG.text_color};">${escHtml_(c.name)}</p>
+          <p class="font-bold truncate" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;color:${CONFIG.text_color};">${escHtml_(c.name)}</p>
           <p class="text-xs opacity-60 truncate" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};">ป้าย: ${escHtml_(c.short)} · ใช้อยู่ ${used(c.name)} ราย${yearLabel ? ' (ปี ' + yearLabel + ')' : ''}</p>
         </div>
         <button class="cat-move ${smallBtn}" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} style="background-color:${CONFIG.surface_color};color:${CONFIG.text_color};${i === 0 ? 'opacity:.3;' : ''}">▲</button>
@@ -1767,23 +2093,23 @@ function showDebtCategoryModal_() {
     modal.innerHTML = `
       <div class="rounded-2xl p-6 w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
         <div class="flex justify-between items-center mb-2">
-          <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">🏷️ หมวดลูกหนี้</h3>
+          <h3 class="font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">🏷️ หมวดลูกหนี้</h3>
           <button id="catClose" class="text-3xl leading-none" style="color:${CONFIG.text_color};opacity:.4;">&times;</button>
         </div>
-        <p class="mb-4 opacity-60" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.8}px;color:${CONFIG.text_color};">ลำดับด้านล่าง = ลำดับหัวข้อในข้อความแจ้งเตือน · ลบได้เฉพาะหมวดที่ไม่มีลูกหนี้ใช้</p>
+        <p class="mb-4 opacity-60" style="font-family:${CONFIG.font_family};font-size:${fs(.8)}px;color:${CONFIG.text_color};">ข้อความแจ้งเตือนเรียงหัวข้อตามลำดับนี้ · ลบได้เฉพาะหมวดที่ไม่มีลูกหนี้ใช้</p>
         <div class="space-y-2 mb-4">${rows}</div>
         <div class="rounded-xl p-4 mb-4" style="background-color:${CONFIG.background_color};">
-          <h4 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.95}px;color:${CONFIG.text_color};">➕ เพิ่มหมวดใหม่</h4>
+          <h4 class="font-bold mb-3" style="font-family:${CONFIG.font_family};font-size:${fs(.95)}px;color:${CONFIG.text_color};">➕ เพิ่มหมวดใหม่</h4>
           <div class="space-y-2">
             <input type="text" id="catName"  maxlength="60" placeholder="ชื่อหมวด เช่น ออมทรัพย์" class="w-full px-4 py-2.5 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
             <div class="flex gap-2 items-center">
-              <input type="text" id="catShort" maxlength="20" placeholder="ชื่อย่อบนป้าย (ไม่ใส่ = ใช้ชื่อหมวด)" class="flex-1 min-w-0 px-4 py-2.5 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
+              <input type="text" id="catShort" maxlength="20" placeholder="ชื่อย่อบนป้าย (ไม่ใส่จะใช้ชื่อหมวด)" class="flex-1 min-w-0 px-4 py-2.5 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
               <input type="color" id="catColor" value="${nextColor}" title="สีป้าย" class="flex-shrink-0 rounded-lg cursor-pointer" style="width:44px;height:44px;border:none;padding:0;background:none;">
             </div>
             <button id="catAdd" class="w-full py-2.5 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};background-color:${CONFIG.accent_color};">➕ เพิ่มเข้ารายการ</button>
           </div>
         </div>
-        <p id="catErr" class="${errMsg ? '' : 'hidden'} mb-3 font-bold" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.85}px;color:#dc2626;">${escHtml_(errMsg || '')}</p>
+        <p id="catErr" class="${errMsg ? '' : 'hidden'} mb-3 font-bold" style="font-family:${CONFIG.font_family};font-size:${fs(.85)}px;color:#dc2626;">${escHtml_(errMsg || '')}</p>
         <div class="flex gap-3">
           <button id="catCancel" class="flex-1 py-3 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};background-color:${CONFIG.background_color};color:${CONFIG.text_color};">ยกเลิก</button>
           <button id="catSave" class="flex-1 py-3 rounded-xl font-bold text-white btn-hover" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">💾 บันทึก</button>
@@ -1804,7 +2130,7 @@ function showDebtCategoryModal_() {
     modal.querySelectorAll('.cat-del').forEach(b => b.onclick = () => {
       const c = draft[+b.dataset.i];
       const n = used(c.name);
-      if (n) return build(`ลบ "${c.name}" ไม่ได้ — ยังมีลูกหนี้ใช้ ${n} ราย ย้ายลูกหนี้ไปหมวดอื่นก่อน`);
+      if (n) return build(`ลบ "${c.name}" ไม่ได้ เพราะยังมีลูกหนี้ใช้ ${n} ราย ย้ายลูกหนี้ไปหมวดอื่นก่อน`);
       if (draft.length <= 1) return build('ต้องมีอย่างน้อย 1 หมวด');
       draft.splice(+b.dataset.i, 1);
       build();
@@ -1852,7 +2178,7 @@ function renderStaffDashboard() {
         <!-- Forms -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
-            <h2 class="font-bold mb-5 flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📄 เพิ่มเอกสาร</h2>
+            <h2 class="font-bold mb-5 flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📄 เพิ่มเอกสาร</h2>
             <div class="space-y-3">
               <input type="text" id="docNum"    placeholder="เลขที่เอกสาร"  class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
               <input type="text" id="docSender" placeholder="ผู้ส่ง"         class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
@@ -1870,7 +2196,7 @@ function renderStaffDashboard() {
           </div>
 
           <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
-            <h2 class="font-bold mb-5 flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">💰 เพิ่มลูกหนี้</h2>
+            <h2 class="font-bold mb-5 flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">💰 เพิ่มลูกหนี้</h2>
             <div class="space-y-3">
               <input type="text"   id="contract"   placeholder="เลขที่สัญญา"     class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
               <input type="text"   id="debtName"   placeholder="ชื่อผู้ยืม"      class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
@@ -1900,7 +2226,10 @@ function renderStaffDashboard() {
               <div id="returnDateField" class="hidden">
                 <label class="block text-sm font-bold mb-1" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};">วันที่คืนเงิน</label>
                 <input type="date" id="returnDate" class="w-full px-3 py-2 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
+                <label class="block text-sm font-bold mb-1 mt-3" for="debtActual" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};">ใช้จริง (บาท) ไม่ใส่ก็ได้</label>
+                <input type="text" id="debtActual" inputmode="decimal" placeholder="เช่น 27000" class="w-full px-3 py-2 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};">
               </div>
+              <textarea id="debtNote" rows="2" placeholder="หมายเหตุ (ไม่ใส่ก็ได้)" class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.accent_color};"></textarea>
               <button id="debtSubmit" class="w-full btn-hover py-3 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.accent_color},${CONFIG.primary_color});">➕ เพิ่มลูกหนี้</button>
             </div>
           </div>
@@ -1909,7 +2238,7 @@ function renderStaffDashboard() {
         <div class="rounded-2xl p-4 md:p-6 shadow-lg mb-6" style="background-color:${CONFIG.surface_color};">
           <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
             <div>
-              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📋 รายการเอกสาร (${filteredDocs.length})</h2>
+              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📋 รายการเอกสาร (${filteredDocs.length})</h2>
               <p class="text-sm mt-1" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.7;">${getFilterStatusText(docFilterType,docFilterDate,docFilterMonth)}</p>
             </div>
             ${renderDocFilter()}
@@ -1925,7 +2254,7 @@ function renderStaffDashboard() {
         <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
           <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
             <div>
-              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">💳 รายการลูกหนี้ (${debts.length})</h2>
+              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">💳 รายการลูกหนี้ (${debts.length})</h2>
               <p class="text-sm mt-1" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.7;">${getFilterStatusText(debtFilterType,null,null,true)}</p>
             </div>
             <div class="flex gap-3 flex-wrap items-center">
@@ -1943,6 +2272,21 @@ function renderStaffDashboard() {
               : filteredDebts.slice((debtCurrentPage-1)*DEBT_PAGE_SIZE, debtCurrentPage*DEBT_PAGE_SIZE).map(d => renderDebtCard(d, true)).join('')}
           </div>
           ${filteredDebts.length > 0 ? renderDebtPagination(filteredDebts.length, '') : ''}
+        </div>
+
+        <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};margin-top:1.5rem;">
+          <h2 class="font-bold mb-1 flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">🔢 จัดการ PIN</h2>
+          <p class="text-sm mb-3" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.7;">ตั้ง PIN ให้คนที่ใช้มือถือ ถ้าใส่ชื่อเดิมซ้ำ ระบบจะเปลี่ยน PIN ของคนนั้น และเครื่องที่เคยเข้าไว้ต้องใส่ PIN ใหม่</p>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input type="text" id="pinMgrName" placeholder="ชื่อ" autocomplete="off" class="w-full px-4 py-3 rounded-xl border-2" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
+            <select id="pinMgrRole" class="w-full px-4 py-3 rounded-xl border-2 font-bold" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
+              <option value="plan">ตัดแผน (เจ้าหน้าที่แผน)</option>
+              <option value="receive">รับเอกสาร</option>
+            </select>
+            <input type="text" id="pinMgrPin" placeholder="PIN 6 หลัก" inputmode="numeric" maxlength="6" autocomplete="off" class="w-full px-4 py-3 rounded-xl border-2 tracking-widest" style="font-family:${CONFIG.font_family};border-color:${CONFIG.primary_color};">
+            <button id="pinMgrSave" class="w-full btn-hover py-3 rounded-xl font-bold text-white" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">💾 บันทึก PIN</button>
+          </div>
+          <div id="pinList" class="mt-4" style="display:flex;flex-direction:column;gap:.5rem;font-family:${CONFIG.font_family};color:${CONFIG.text_color};"></div>
         </div>
       </main>
     </div>`;
@@ -1962,17 +2306,17 @@ function renderDebtOverviewLocked() {
 
   return `
     <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
-      <h2 class="font-bold flex items-center gap-2 mb-4" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">💳 ภาพรวมลูกหนี้</h2>
+      <h2 class="font-bold flex items-center gap-2 mb-4" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">💳 ภาพรวมลูกหนี้</h2>
       <div class="rounded-xl p-4 mb-5 flex items-center gap-3" style="background-color:#fef3c7;">
         <span style="font-size:1.5rem;flex-shrink:0;">🔒</span>
-        <p style="font-family:${CONFIG.font_family};color:#92400e;font-size:${CONFIG.font_size*.9}px;">รายละเอียดรายบุคคลของลูกหนี้ถูกจำกัดการเข้าถึงในหน้านี้ กรุณาติดต่อเจ้าหน้าที่การเงินหากต้องการข้อมูลเพิ่มเติม</p>
+        <p style="font-family:${CONFIG.font_family};color:#92400e;font-size:${fs(.9)}px;">รหัสนี้ดูรายชื่อลูกหนี้ไม่ได้ ถ้าต้องการข้อมูลเพิ่ม ติดต่อเจ้าหน้าที่การเงิน</p>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
         ${cards.map(([icon,val,color,label])=>`
           <div class="rounded-2xl p-4 text-center" style="background-color:${CONFIG.background_color};">
             <div style="font-size:1.8rem;">${icon}</div>
-            <div class="font-black mt-1" style="font-size:${CONFIG.font_size*1.7}px;color:${color};">${val}</div>
-            <div class="font-bold mt-1" style="font-size:${CONFIG.font_size*.8}px;color:${CONFIG.text_color};opacity:.7;">${label}</div>
+            <div class="font-black mt-1" style="font-size:${fs(1.7)}px;color:${color};">${val}</div>
+            <div class="font-bold mt-1" style="font-size:${fs(.8)}px;color:${CONFIG.text_color};opacity:.7;">${label}</div>
           </div>`).join('')}
       </div>
     </div>`;
@@ -1987,7 +2331,7 @@ function renderPublicView() {
         <div class="rounded-2xl p-4 md:p-6 shadow-lg" style="background-color:${CONFIG.surface_color};">
           <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
             <div>
-              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">💳 สถานะลูกหนี้ (${debts.length})</h2>
+              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">💳 สถานะลูกหนี้ (${debts.length})</h2>
               <p class="text-sm mt-1" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.7;">${getFilterStatusText(debtFilterType,null,null,true)}</p>
             </div>
             <div class="flex gap-3 flex-wrap items-center">
@@ -2016,7 +2360,7 @@ function renderPublicView() {
         <div class="rounded-2xl p-4 md:p-6 shadow-lg mb-6" style="background-color:${CONFIG.surface_color};">
           <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
             <div>
-              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*1.3}px;color:${CONFIG.text_color};">📋 สถานะเอกสาร (${filteredDocs.length})</h2>
+              <h2 class="font-bold flex items-center gap-2" style="font-family:${CONFIG.font_family};font-size:${fs(1.3)}px;color:${CONFIG.text_color};">📋 สถานะเอกสาร (${filteredDocs.length})</h2>
               <p class="text-sm mt-1" style="font-family:${CONFIG.font_family};color:${CONFIG.text_color};opacity:.7;">${getFilterStatusText(docFilterType,docFilterDate,docFilterMonth)}</p>
             </div>
             ${renderDocFilter('Public')}
@@ -2032,6 +2376,146 @@ function renderPublicView() {
         ${debtSection}
       </main>
     </div>`;
+}
+
+// ─── หน้ามือถือของคนที่เข้าด้วย PIN (ตัดแผน / รับเอกสาร) ───
+// ขนาดตัวอักษรตายตัว ไม่ใช้ CONFIG.font_size ที่ย่อเหลือ 11px บนมือถือ
+function renderPinHeader_(title) {
+  return `
+    <header class="sticky top-0 z-20 shadow-lg" style="background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});">
+      <div class="max-w-lg mx-auto px-4 py-3 flex justify-between items-center gap-3">
+        <div class="min-w-0">
+          <h1 class="font-bold text-white truncate" style="font-family:${CONFIG.font_family};font-size:20px;">${title}</h1>
+          <p class="text-white opacity-90 truncate" style="font-family:${CONFIG.font_family};font-size:14px;">${escHtml_(pinSession ? pinSession.name : '')}</p>
+        </div>
+        <button id="pinLogoutBtn" class="px-4 py-2 rounded-xl font-bold text-white flex-shrink-0" style="font-family:${CONFIG.font_family};font-size:15px;background-color:rgba(255,255,255,.2);">ออกจากระบบ</button>
+      </div>
+    </header>`;
+}
+
+function renderPlanScreen() {
+  return `
+    <div class="w-full min-h-full" style="background-color:${CONFIG.background_color};">
+      ${renderPinHeader_('ตัดแผน')}
+      <main class="max-w-lg mx-auto px-4 py-4" style="padding-bottom:6rem;">
+        <div class="flex justify-between items-center gap-3 mb-3">
+          <p id="planCount" class="font-bold" style="font-family:${CONFIG.font_family};font-size:16px;color:${CONFIG.text_color};"></p>
+          <button id="planRefreshBtn" class="px-4 py-2 rounded-xl font-bold flex-shrink-0" style="font-family:${CONFIG.font_family};font-size:15px;color:${CONFIG.primary_color};background-color:${CONFIG.surface_color};border:2px solid ${CONFIG.primary_color};"></button>
+        </div>
+        <div id="planList" class="space-y-3"></div>
+      </main>
+    </div>`;
+}
+
+// วาดเฉพาะรายการ ไม่วาดทั้งหน้า ตำแหน่งเลื่อนจอจึงไม่กระโดดตอนใบหายไป
+function renderPlanList_() {
+  const list = document.getElementById('planList');
+  if (!list) return;
+  const items = planItems.filter(i => !planHidden[i.id]);
+  const font = `font-family:${CONFIG.font_family};`;
+  document.getElementById('planCount').textContent = planLoaded ? `รอตัดแผน ${items.length} รายการ` : '';
+  const rb = document.getElementById('planRefreshBtn');
+  rb.disabled = planLoading;
+  rb.innerHTML = planLoading ? '<span class="spinner-dark" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px;"></span>กำลังโหลด' : '🔄 รีเฟรช';
+  if (!planLoaded) {
+    list.innerHTML = `<p class="text-center py-10 loading-pulse" style="${font}font-size:16px;color:${CONFIG.text_color};">กำลังโหลดรายการ...</p>`;
+    return;
+  }
+  if (!items.length) {
+    list.innerHTML = `
+      <div class="rounded-2xl p-6 text-center" style="background-color:${CONFIG.surface_color};">
+        <div style="font-size:2.5rem;">✅</div>
+        <p class="font-bold mt-2" style="${font}font-size:18px;color:${CONFIG.text_color};">ไม่มีเอกสารรอตัดแผน</p>
+        <p class="mt-1" style="${font}font-size:15px;color:${CONFIG.text_color};opacity:.7;">กดรีเฟรชเพื่อดูเอกสารใหม่</p>
+      </div>`;
+    return;
+  }
+  list.innerHTML = items.map(i => {
+    const hasAmount = i.amount !== '' && i.amount != null && !isNaN(Number(i.amount));
+    return `
+      <div class="plan-card rounded-2xl p-4 shadow-lg" data-id="${escHtml_(i.id)}" style="background-color:${CONFIG.surface_color};">
+        <div class="font-bold" style="${font}font-size:18px;color:${CONFIG.text_color};overflow-wrap:anywhere;">${escHtml_(i.document_number)}</div>
+        ${i.title ? `<div class="mt-1" style="${font}font-size:16px;color:#334155;overflow-wrap:anywhere;">${escHtml_(i.title)}</div>` : ''}
+        ${hasAmount ? `<div class="font-bold mt-1" style="${font}font-size:16px;color:#047857;">${baht(i.amount)} บาท</div>` : ''}
+        <button class="plan-done w-full rounded-xl font-bold text-white mt-3" data-id="${escHtml_(i.id)}" style="${font}font-size:18px;min-height:52px;background-color:#16a34a;">✅ ตัดแผนแล้ว</button>
+      </div>`;
+  }).join('');
+}
+
+function renderReceiveScreen() {
+  const font = `font-family:${CONFIG.font_family};`;
+  const star = ' <span style="color:#dc2626;">*</span>';
+  const field = (key, label, attrs) => `
+    <div>
+      <label for="rcv_${key}" class="block font-bold mb-1" style="${font}font-size:16px;color:${CONFIG.text_color};">${label}</label>
+      <input id="rcv_${key}" data-field="${key}" ${attrs} value="${escHtml_(receiveDraft[key] || '')}" class="w-full rounded-xl border-2" style="${font}font-size:18px;min-height:52px;padding:10px 14px;border-color:#cbd5e1;background-color:#fff;color:${CONFIG.text_color};">
+    </div>`;
+  return `
+    <div class="w-full min-h-full" style="background-color:${CONFIG.background_color};">
+      ${renderPinHeader_('รับเอกสาร')}
+      <main class="max-w-lg mx-auto px-4 py-4" style="padding-bottom:6rem;display:flex;flex-direction:column;gap:14px;">
+        <section class="rounded-2xl p-4 shadow-lg" style="background-color:${CONFIG.surface_color};">
+          <button id="rcvPhotoBtn" class="w-full rounded-xl font-bold text-white" style="${font}font-size:18px;min-height:56px;background-color:${CONFIG.primary_color};">📷 ถ่ายรูปเอกสาร</button>
+          <input type="file" id="rcvPhoto" accept="image/*" capture="environment" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+          <p class="mt-2" style="${font}font-size:15px;color:#64748b;">ไม่บังคับ เอกสารหลายหน้าให้กดถ่ายทีละหน้า</p>
+          <div id="rcvPages" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </section>
+        <section id="rcvForm" class="rounded-2xl p-4 shadow-lg" style="background-color:${CONFIG.surface_color};display:flex;flex-direction:column;gap:12px;">
+          ${field('document_number', 'เลขที่เอกสาร' + star, 'type="text" autocomplete="off"')}
+          ${field('sender', 'ผู้ส่ง / ส่วนราชการ', 'type="text" autocomplete="off"')}
+          ${field('title', 'เรื่อง' + star, 'type="text" autocomplete="off"')}
+          ${field('amount', 'ยอดเงิน (บาท)', 'type="text" inputmode="decimal" autocomplete="off" placeholder="ไม่บังคับ"')}
+          ${field('doc_date', 'วันที่เอกสาร (ไม่ใส่จะใช้วันนี้)', 'type="date"')}
+        </section>
+        <div id="rcvStatus"></div>
+        <button id="rcvSend" class="w-full rounded-xl font-bold text-white" style="${font}font-size:20px;min-height:60px;background-color:#16a34a;"></button>
+        <button id="rcvClear" class="w-full rounded-xl font-bold" style="${font}font-size:16px;min-height:48px;color:#64748b;background-color:transparent;border:2px solid #cbd5e1;">ล้างฟอร์ม</button>
+        <section id="rcvDone"></section>
+      </main>
+    </div>`;
+}
+
+function renderReceivePages_() {
+  const box = document.getElementById('rcvPages');
+  if (!box) return;
+  const locked = receiveStatus.phase === 'sending';
+  box.innerHTML = receivePages.map((p, i) => `
+    <div class="rcv-page" style="position:relative;">
+      <img src="data:image/jpeg;base64,${p.b64}" alt="หน้า ${i + 1}" style="display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:2px solid ${p.url ? '#86efac' : '#e2e8f0'};">
+      <span style="position:absolute;left:6px;bottom:6px;padding:0 8px;border-radius:9px;background:rgba(15,23,42,.75);color:#fff;font-size:14px;font-weight:bold;">${i + 1}</span>
+      ${locked ? '' : `<button class="rcv-del" data-i="${i}" aria-label="ลบหน้า ${i + 1}" style="position:absolute;top:4px;right:4px;width:40px;height:40px;border-radius:50%;background:rgba(220,38,38,.92);color:#fff;font-size:18px;font-weight:bold;">✕</button>`}
+    </div>`).join('')
+    + (receiveStatus.phase === 'photo' ? `<div class="loading-pulse" style="display:flex;align-items:center;justify-content:center;aspect-ratio:3/4;border-radius:10px;background:#f1f5f9;font-family:${CONFIG.font_family};font-size:14px;color:#475569;">กำลังย่อรูป...</div>` : '');
+}
+
+function renderReceiveStatus_() {
+  const el = document.getElementById('rcvStatus');
+  if (!el) return;
+  const s = receiveStatus, font = `font-family:${CONFIG.font_family};`;
+  el.innerHTML = s.phase === 'error'
+    ? `<div role="alert" class="rounded-xl p-3 font-bold" style="${font}font-size:16px;background:#fef2f2;border:2px solid #fca5a5;color:#991b1b;">❌ ${escHtml_(s.text)}</div>`
+    : s.phase === 'sending'
+    ? `<p class="text-center font-bold" style="${font}font-size:16px;color:${CONFIG.text_color};"><span class="spinner-dark" style="width:16px;height:16px;vertical-align:-3px;margin-right:8px;"></span>${escHtml_(s.text)}</p>`
+    : '';
+  const send = document.getElementById('rcvSend');
+  send.disabled = s.phase === 'sending' || s.phase === 'photo';
+  send.style.opacity = send.disabled ? '.6' : '1';
+  send.textContent = s.phase === 'sending' ? 'กำลังส่ง...' : s.retry ? '🔁 ส่งอีกครั้ง' : '📤 ส่งเข้าระบบ';
+  document.getElementById('rcvClear').disabled = s.phase === 'sending';
+}
+
+function renderReceiveDone_() {
+  const el = document.getElementById('rcvDone');
+  if (!el) return;
+  const list = receiveDoneToday_();
+  const font = `font-family:${CONFIG.font_family};`;
+  el.innerHTML = !list.length ? '' : `
+    <h2 class="font-bold mb-1" style="${font}font-size:16px;color:${CONFIG.text_color};">รับแล้ววันนี้ (${list.length})</h2>
+    ${list.slice().reverse().map(d => `
+      <div class="rcv-done-item rounded-xl mt-2" style="${font}padding:10px 12px;background-color:${CONFIG.surface_color};font-size:15px;color:${CONFIG.text_color};overflow-wrap:anywhere;">
+        <b>${escHtml_(d.document_number)}</b> ${escHtml_(d.title)}
+        <div style="font-size:14px;color:#64748b;">${escHtml_(d.time)} น.${d.pages ? ' · 📷 ' + d.pages + ' หน้า' : ''}</div>
+      </div>`).join('')}`;
 }
 
 // ============================================================
@@ -2054,6 +2538,16 @@ function render() {
   } else if (currentScreen === 'budget') {
     app.innerHTML = renderBudgetScreen();
     attachBudgetHandlers();
+  } else if (currentScreen === 'plan') {
+    app.innerHTML = renderPlanScreen();
+    renderPlanList_();
+    attachPlanHandlers_();
+  } else if (currentScreen === 'receive') {
+    app.innerHTML = renderReceiveScreen();
+    renderReceivePages_();
+    renderReceiveStatus_();
+    renderReceiveDone_();
+    attachReceiveHandlers_();
   }
 }
 
@@ -2163,6 +2657,8 @@ function attachStatusCategoryBtns(selector) {
 function attachDocRowClickHandlers() {
   document.querySelectorAll('.doc-row-click').forEach(row => {
     row.onclick = e => {
+      const photo = e.target.closest('.doc-photo');
+      if (photo) { openExternal_(photo.dataset.url); return; }
       if (e.target.closest('select') || e.target.closest('button')) return;
       const id = row.dataset.id;
       const doc = allRecords.find(r => r.__backendId === id);
@@ -2197,13 +2693,13 @@ function renderPendingBar() {
   bar.innerHTML = `
     <div class="flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl" style="background:linear-gradient(135deg,${CONFIG.primary_color},${CONFIG.accent_color});min-width:320px;">
       <div class="flex-1">
-        <p class="font-black text-white" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size}px;">
+        <p class="font-black text-white" style="font-family:${CONFIG.font_family};font-size:${fs(1)}px;">
           ✏️ มี ${count} เอกสารรอบันทึก
         </p>
         <p class="text-white opacity-80 text-xs" style="font-family:${CONFIG.font_family};">กด "บันทึกทั้งหมด" เพื่ออัปเดตพร้อมกัน</p>
       </div>
-      <button id="cancelPendingBtn" class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background-color:rgba(255,255,255,.2);color:white;">ยกเลิก</button>
-      <button id="savePendingBtn" class="px-5 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${CONFIG.font_size*.9}px;background-color:white;color:${CONFIG.primary_color};">💾 บันทึกทั้งหมด</button>
+      <button id="cancelPendingBtn" class="px-4 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background-color:rgba(255,255,255,.2);color:white;">ยกเลิก</button>
+      <button id="savePendingBtn" class="px-5 py-2 rounded-xl font-bold btn-hover" style="font-family:${CONFIG.font_family};font-size:${fs(.9)}px;background-color:white;color:${CONFIG.primary_color};">💾 บันทึกทั้งหมด</button>
     </div>`;
   document.body.appendChild(bar);
 
@@ -2340,30 +2836,432 @@ function attachWelcomeHandlers() {
     document.getElementById('menuSection').classList.remove('hidden');
     document.getElementById('loginError').classList.add('hidden');
   };
+  // ปุ่มบอกเวลาที่รอ GAS (ครั้งละได้ถึง 60 วิ ลองซ้ำ 3 ครั้ง) ผู้ใช้จะแยกได้ว่ากำลังรอหรือค้าง
+  const waitLabel_ = (btn, text) => {
+    const t0 = Date.now();
+    const draw = () => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      btn.innerHTML = '<span class="spinner"></span>' + text + (s >= 3 ? ' ' + s + ' วิ' : '') + (s >= 15 ? '<br><span style="font-size:13px;font-weight:400;">เซิร์ฟเวอร์ Google ตอบช้า กำลังรอ...</span>' : '');
+    };
+    draw();
+    const timer = setInterval(draw, 1000);
+    return () => clearInterval(timer);
+  };
   document.getElementById('doLoginBtn').onclick = async () => {
     const user = document.getElementById('username').value.trim();
     const pass = document.getElementById('password').value.trim();
     const errEl = document.getElementById('loginError');
 
     const btn = document.getElementById('doLoginBtn');
-    const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>กำลังเข้าสู่ระบบ...';
+    const orig = btn.innerHTML; btn.disabled = true;
+    const stopWait = waitLabel_(btn, 'กำลังเข้าสู่ระบบ...');
 
     authCredential = { user: user, pass: pass }; // ส่งบัญชีให้ GAS ตรวจ — หน้าเว็บไม่เก็บรหัสเจ้าหน้าที่ไว้เลย
-    const res = await GAS.checkAuth();
+    // GAS ช้าต่อครั้ง (วัดได้ 1-30 วิ) จึงตรวจรหัสกับโหลดข้อมูลเต็มในคำขอเดียว แทน checkAuth แล้วค่อยโหลด
+    const res = await GAS.getScoped({ level: 'full' });
+    stopWait();
     btn.disabled = false; btn.innerHTML = orig;
 
-    if (res.ok && res.level === 'staff') {
+    if (res.ok && res.grant === 'staff') {
       currentScreen = 'staff';
-      render();
-      refreshData('full'); // เจ้าหน้าที่ต้องเห็นข้อมูลเต็มรูปแบบเสมอ
+      refreshData('full', Promise.resolve(res));
     } else {
       authCredential = null;
-      errEl.classList.remove('hidden');
+      if (res.ok) errEl.classList.remove('hidden');
+      else showToast('❌ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง', 'error');
     }
   };
   document.getElementById('password').onkeydown = e => {
     if (e.key === 'Enter') document.getElementById('doLoginBtn').click();
   };
+
+  document.getElementById('loginPinBtn').onclick = () => openPinForm_('');
+  document.getElementById('backFromPinBtn').onclick = () => {
+    document.getElementById('pinSection').classList.add('hidden');
+    document.getElementById('menuSection').classList.remove('hidden');
+    document.getElementById('pinError').classList.add('hidden');
+  };
+  document.getElementById('doPinBtn').onclick = async () => {
+    const pinEl = document.getElementById('pinCode');
+    const pin = pinEl.value.trim();
+    const errEl = document.getElementById('pinError');
+    const showErr = msg => { errEl.textContent = '❌ ' + msg; errEl.classList.remove('hidden'); };
+    if (!/^\d{6}$/.test(pin)) { showErr('กรอก PIN ตัวเลข 6 หลัก'); return; }
+
+    const btn = document.getElementById('doPinBtn');
+    const orig = btn.innerHTML; btn.disabled = true;
+    const stopWait = waitLabel_(btn, 'กำลังเข้าสู่ระบบ...');
+    const res = await GAS.pinLogin({ pin });
+    stopWait();
+    btn.disabled = false; btn.innerHTML = orig;
+
+    if (res.ok && PIN_SCREENS[res.role]) {
+      const s = { token: res.token, name: res.name, role: res.role, exp: res.exp };
+      cacheSet_(PIN_SESSION_KEY, s);
+      startPinSession_(s);
+      return;
+    }
+    pinEl.value = '';
+    syncPinBoxes_();
+    pinEl.focus();
+    showErr(res.code === 'LOCKED' ? 'ใส่ PIN ผิดหลายครั้ง ลองใหม่ใน 10 นาที'
+          : res.code === 'BAD_PIN' ? 'PIN ไม่ถูกต้อง'
+          : 'เชื่อมต่อไม่ได้ ลองอีกครั้ง');
+  };
+  const pinInput = document.getElementById('pinCode');
+  pinInput.onkeydown = e => {
+    if (e.key === 'Enter') document.getElementById('doPinBtn').click();
+  };
+  pinInput.oninput = () => {
+    syncPinBoxes_();
+    const btn = document.getElementById('doPinBtn');
+    if (pinInput.value.length === 6 && !btn.disabled) btn.click();
+  };
+  pinInput.onfocus = pinInput.onblur = syncPinBoxes_;
+  syncPinBoxes_();
+}
+
+// เติม 6 กล่องจากค่าในช่องกรอกจริง: ช่องที่กรอกแล้วแสดง ● และกล่องถัดไปมีกรอบเด่นตอนกำลังพิมพ์
+function syncPinBoxes_() {
+  const input = document.getElementById('pinCode');
+  if (!input) return;
+  const digits = input.value.replace(/\D/g, '').slice(0, 6);
+  if (input.value !== digits) input.value = digits;
+  const focused = document.activeElement === input;
+  document.querySelectorAll('#pinSection .pin-box').forEach((box, i) => {
+    box.textContent = i < digits.length ? '●' : '';
+    const active = focused && i === Math.min(digits.length, 5);
+    box.style.boxShadow = active ? `0 0 0 3px ${CONFIG.accent_color}55` : 'none';
+  });
+}
+
+function openPinForm_(message) {
+  document.getElementById('menuSection').classList.add('hidden');
+  document.getElementById('pinSection').classList.remove('hidden');
+  document.getElementById('pinCode').value = '';
+  syncPinBoxes_();
+  const errEl = document.getElementById('pinError');
+  errEl.textContent = message;
+  errEl.classList.toggle('hidden', !message);
+  document.getElementById('pinCode').focus();
+}
+
+// ─── รายชื่อ PIN ในการ์ดจัดการ PIN (หน้าเจ้าหน้าที่) ───
+// null = ยังไม่โหลด; ชื่อมาจากที่เจ้าหน้าที่พิมพ์ จึงใส่ผ่าน textContent ไม่ใช้ innerHTML
+let pinListState = null, pinListLoading = false;
+const PIN_ROLE_LABEL = { plan: 'ตัดแผน', receive: 'รับเอกสาร' };
+
+async function loadPinList_() {
+  pinListLoading = true;
+  const res = await GAS.listPins();
+  pinListLoading = false;
+  pinListState = res.ok ? res.pins : [];
+  if (!res.ok) showToast('❌ โหลดรายชื่อ PIN ไม่สำเร็จ', 'error');
+  renderPinList_();
+}
+
+function renderPinList_() {
+  const box = document.getElementById('pinList');
+  if (!box) return;
+  box.textContent = '';
+  const note = text => { const p = document.createElement('p'); p.className = 'text-sm opacity-60'; p.textContent = text; box.appendChild(p); };
+  if (pinListState === null) return note('กำลังโหลดรายชื่อ...');
+  if (!pinListState.length) return note('ยังไม่มี PIN');
+  const head = document.createElement('p');
+  head.className = 'text-sm font-bold';
+  head.textContent = `มี PIN ${pinListState.length} คน`;
+  box.appendChild(head);
+  pinListState.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2 p-3 rounded-xl';
+    row.style.backgroundColor = CONFIG.background_color;
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0';
+    const name = document.createElement('div');
+    name.className = 'font-bold truncate';
+    name.textContent = `${i + 1}. ${p.name}`;
+    const sub = document.createElement('div');
+    sub.className = 'text-xs opacity-60';
+    sub.textContent = (PIN_ROLE_LABEL[p.role] || p.role) + (p.updated_at ? ' · ตั้งเมื่อ ' + formatThaiDate(p.updated_at) : '');
+    info.append(name, sub);
+    const btn = (label, color) => {
+      const b = document.createElement('button');
+      b.className = 'btn-hover px-3 py-2 rounded-lg text-sm font-bold';
+      b.style.cssText = `flex-shrink:0;color:${color};background:#fff;border:1px solid ${color};font-family:${CONFIG.font_family};`;
+      b.textContent = label;
+      return b;
+    };
+    const edit = btn('เปลี่ยน PIN', CONFIG.primary_color);
+    edit.onclick = () => {
+      document.getElementById('pinMgrName').value = p.name;
+      document.getElementById('pinMgrRole').value = p.role;
+      document.getElementById('pinMgrPin').value = '';
+      document.getElementById('pinMgrPin').focus();
+    };
+    const del = btn('🗑️ ลบ', '#dc2626');
+    del.onclick = () => {
+      const safe = String(p.name).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      showConfirm(`ลบ PIN ของ ${safe}? เครื่องที่เข้าด้วย PIN นี้จะออกจากระบบทันที`, async () => {
+        const res = await GAS.deletePin({ name: p.name });
+        showToast(res.ok ? `✅ ลบ PIN ของ ${p.name} แล้ว` : '❌ ลบไม่สำเร็จ: ' + (res.error || ''), res.ok ? 'success' : 'error');
+        loadPinList_();
+      });
+    };
+    row.append(info, edit, del);
+    box.appendChild(row);
+  });
+}
+
+// ─── PIN session ──────────────────────────────────────────
+function startPinSession_(s) {
+  pinSession = s;
+  authCredential = { token: s.token };
+  const cached = s.role === 'plan' ? cacheGet_(PLAN_QUEUE_KEY) : null;
+  planItems = Array.isArray(cached) ? cached : [];
+  planLoaded = Array.isArray(cached);
+  planHidden = {};
+  if (s.role === 'receive') loadReceiveDraft_();
+  currentScreen = PIN_SCREENS[s.role];
+  render();
+  document.getElementById('app').scrollTop = 0;
+  if (s.role === 'plan') refreshPlan_();
+}
+
+// expired: token ใช้ไม่ได้แล้ว (เช่น เจ้าหน้าที่การเงินเปลี่ยน PIN) → กลับไปหน้ากรอก PIN
+function endPinSession_(expired) {
+  pinSession = null;
+  authCredential = null;
+  planItems = []; planLoaded = false; planLoading = false; planHidden = {};
+  planSeq++;
+  cacheSet_(PIN_SESSION_KEY, null);
+  cacheSet_(PLAN_QUEUE_KEY, null);
+  if (!expired) [RECEIVE_DRAFT_KEY, RECEIVE_PAGES_KEY, RECEIVE_DONE_KEY].forEach(k => cacheSet_(k, null));
+  receiveDraft = {}; receivePages = []; receiveStatus = { phase: 'idle', text: '', retry: false };
+  currentScreen = 'welcome';
+  render();
+  if (expired) openPinForm_('⚠️ กรุณาใส่ PIN อีกครั้ง');
+  refreshData('welcome');
+}
+
+function pinUnauthorized_() { endPinSession_(true); }
+
+function refreshPlan_() {
+  const seq = ++planSeq;
+  planLoading = true;
+  renderPlanList_();
+  return GAS.getQueue({ status: 2 }).then(res => {
+    if (seq !== planSeq) return;
+    planLoading = false;
+    if (res.ok) {
+      planItems = res.items || [];
+      planLoaded = true;
+      cacheSet_(PLAN_QUEUE_KEY, planItems);
+    } else if (res.code === 'UNAUTHORIZED') {
+      pinUnauthorized_();
+      return;
+    } else {
+      showToast('❌ โหลดรายการไม่สำเร็จ ลองกดรีเฟรช', 'error');
+    }
+    renderPlanList_();
+  });
+}
+
+// ใบหายทันที ส่งข้อมูลเบื้องหลัง ส่งซ้ำได้เสมอเพราะ GAS ตอบ changed:false เมื่อเอกสารเลยสถานะ 2 แล้ว
+async function markPlanned_(id) {
+  if (planHidden[id]) return;
+  const item = planItems.find(i => i.id === id);
+  if (!item) return;
+  planHidden[id] = 'sending';
+  renderPlanList_();
+  const res = await GAS.advanceStatus({ document_id: id, to: 3 });
+  if (!pinSession) return;
+  if (res.ok) {
+    planHidden[id] = 'done';
+    planItems = planItems.filter(i => i.id !== id);
+    cacheSet_(PLAN_QUEUE_KEY, planItems);
+    return;
+  }
+  delete planHidden[id];
+  if (res.code === 'UNAUTHORIZED') { pinUnauthorized_(); return; }
+  renderPlanList_();
+  if (!res.code) { showToast(`❌ ส่งไม่สำเร็จ ${item.document_number} ลองกดอีกครั้ง`, 'error'); return; }
+  // เซิร์ฟเวอร์ปฏิเสธ (เช่น มีคนย้ายสถานะเอกสารไปแล้ว) → ดึงรายการใหม่ ใบที่ไม่ใช่สถานะ 2 จะหายไปเอง
+  showToast(`❌ ${item.document_number} บันทึกไม่ได้ กำลังดึงรายการใหม่`, 'error');
+  refreshPlan_();
+}
+
+function attachPlanHandlers_() {
+  document.getElementById('pinLogoutBtn').onclick = () => endPinSession_();
+  document.getElementById('planRefreshBtn').onclick = () => refreshPlan_();
+  document.getElementById('planList').onclick = e => {
+    const btn = e.target.closest('.plan-done');
+    if (btn) markPlanned_(btn.dataset.id);
+  };
+}
+
+// iPhone เปิดแอปจากไอคอนมักได้หน้าเดิมค้างไว้ ไม่โหลดใหม่ → ดึงรายการใหม่ทุกครั้งที่กลับมาที่แอป
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentScreen === 'plan') refreshPlan_();
+});
+
+// ─── หน้ารับเอกสาร ─────────────────────────────────────────
+function loadReceiveDraft_() {
+  const d = cacheGet_(RECEIVE_DRAFT_KEY), p = cacheGet_(RECEIVE_PAGES_KEY);
+  receiveDraft = d && typeof d === 'object' ? d : {};
+  receivePages = Array.isArray(p) ? p.filter(x => x && x.b64) : [];
+  receiveStatus = { phase: 'idle', text: '', retry: false };
+}
+
+function saveReceivePages_() {
+  if (!cacheSet_(RECEIVE_PAGES_KEY, receivePages)) showToast('⚠️ เครื่องเก็บรูปสำรองไม่พอ ถ้าปิดแอปก่อนส่ง รูปจะหาย', 'error');
+}
+
+function setReceiveStatus_(phase, text = '', retry = false) {
+  receiveStatus = { phase, text, retry };
+  renderReceiveStatus_();
+  renderReceivePages_();
+}
+
+function receiveDayKey_() { return new Date().toLocaleDateString('en-CA'); }
+function receiveDoneToday_() {
+  const list = cacheGet_(RECEIVE_DONE_KEY);
+  return Array.isArray(list) ? list.filter(d => d.day === receiveDayKey_()) : [];
+}
+
+// ด้านยาวไม่เกิน 1600 px เป็น JPEG 0.8 รูปจากกล้องมือถือ 3-12 MB จึงเหลือราว 200-400 KB
+function shrinkPhoto_(file) {
+  return new Promise((resolve, reject) => {
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(src);
+      const scale = Math.min(1, RECEIVE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';  // PNG โปร่งใสจะกลายเป็นพื้นดำใน JPEG
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/jpeg', 0.8);
+      resolve(url.slice(url.indexOf(',') + 1));
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('อ่านรูปไม่ได้')); };
+    img.src = src;
+  });
+}
+
+async function addReceivePhotos_(files) {
+  if (!files.length || receiveStatus.phase === 'sending' || receiveStatus.phase === 'photo') return;
+  const prev = receiveStatus;
+  setReceiveStatus_('photo');
+  for (const f of files) {
+    try { receivePages.push({ b64: await shrinkPhoto_(f), url: '' }); }
+    catch (e) { showToast('❌ อ่านรูปไม่ได้ ลองถ่ายใหม่', 'error'); }
+    if (!pinSession) return;
+  }
+  saveReceivePages_();
+  setReceiveStatus_(prev.phase, prev.text, prev.retry);
+}
+
+function markReceiveField_(key) {
+  const el = document.getElementById('rcv_' + key);
+  if (!el) return;
+  el.style.borderColor = '#dc2626';
+  el.focus();
+}
+
+function checkReceiveForm_(d) {
+  const amount = String(d.amount || '').replace(/[,\s]/g, '');
+  if (!String(d.document_number || '').trim()) return ['document_number', 'กรอกเลขที่เอกสาร'];
+  if (!String(d.title || '').trim()) return ['title', 'กรอกเรื่อง'];
+  if (amount && !/^\d+(\.\d{1,2})?$/.test(amount)) return ['amount', 'ยอดเงินต้องเป็นตัวเลข เช่น 1500 หรือ 1,500.50'];
+  return null;
+}
+
+async function sendReceive_() {
+  if (receiveStatus.phase === 'sending' || receiveStatus.phase === 'photo') return;
+  const bad = checkReceiveForm_(receiveDraft);
+  if (bad) { setReceiveStatus_('error', bad[1]); markReceiveField_(bad[0]); return; }
+  const num = receiveDraft.document_number.trim();
+  for (let i = 0; i < receivePages.length; i++) {
+    const page = receivePages[i];
+    if (page.url) continue;
+    setReceiveStatus_('sending', `กำลังส่งรูป ${i + 1}/${receivePages.length}`);
+    const res = await GAS.uploadReceivePhoto({ fileName: `${num}-p${i + 1}.jpg`, mimeType: 'image/jpeg', base64Data: page.b64 });
+    if (!pinSession) return;
+    if (!res.ok) { receiveFailed_(res, num); return; }
+    page.url = res.url;
+    saveReceivePages_();
+  }
+  setReceiveStatus_('sending', 'กำลังบันทึกเอกสาร');
+  const res = await GAS.create({
+    document_number: num, sender: String(receiveDraft.sender || '').trim(), title: receiveDraft.title.trim(),
+    amount: String(receiveDraft.amount || '').replace(/[,\s]/g, ''), doc_date: receiveDraft.doc_date || '',
+    file_url: receivePages.map(p => p.url).join(' ')
+  });
+  if (!pinSession) return;
+  if (!res.ok) { receiveFailed_(res, num); return; }
+  const now = new Date();
+  cacheSet_(RECEIVE_DONE_KEY, receiveDoneToday_().concat({
+    document_number: num, title: receiveDraft.title.trim(), pages: receivePages.length,
+    day: receiveDayKey_(), time: now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+  }));
+  clearReceiveForm_();
+  showToast(`✅ รับเอกสาร ${num} แล้ว`);
+}
+
+function receiveFailed_(res, num) {
+  if (res.code === 'UNAUTHORIZED') { pinUnauthorized_(); return; }
+  if (res.code === 'DUPLICATE') {
+    setReceiveStatus_('error', `เลขที่ ${num} มีอยู่ในระบบแล้ว ตรวจเลขที่อีกครั้ง (ถ้าเพิ่งส่งตอนเน็ตหลุด แปลว่าเข้าระบบแล้ว กดล้างฟอร์มได้)`);
+    markReceiveField_('document_number');
+    return;
+  }
+  // ไม่มี code = เน็ตหลุดหรือ GAS ไม่ตอบ ส่วน BUSY / UPLOAD_FAILED ลองใหม่ได้
+  if (!res.code || res.code === 'BUSY' || res.code === 'UPLOAD_FAILED') {
+    setReceiveStatus_('error', 'ส่งไม่สำเร็จ ข้อมูลและรูปยังอยู่ในเครื่อง กด "ส่งอีกครั้ง" เมื่อเน็ตกลับมา', true);
+    return;
+  }
+  setReceiveStatus_('error', res.error || 'ส่งไม่สำเร็จ');
+}
+
+function clearReceiveForm_() {
+  receiveDraft = {};
+  receivePages = [];
+  receiveStatus = { phase: 'idle', text: '', retry: false };
+  cacheSet_(RECEIVE_DRAFT_KEY, null);
+  cacheSet_(RECEIVE_PAGES_KEY, null);
+  render();
+  document.getElementById('app').scrollTop = 0;
+}
+
+function attachReceiveHandlers_() {
+  document.getElementById('pinLogoutBtn').onclick = () => endPinSession_();
+  const input = document.getElementById('rcvPhoto');
+  document.getElementById('rcvPhotoBtn').onclick = () => input.click();
+  input.onchange = () => {
+    const files = Array.from(input.files);
+    input.value = '';  // เลือกรูปเดิมซ้ำได้
+    addReceivePhotos_(files);
+  };
+  document.getElementById('rcvPages').onclick = e => {
+    const del = e.target.closest('.rcv-del');
+    if (!del || receiveStatus.phase === 'sending') return;
+    receivePages.splice(Number(del.dataset.i), 1);
+    saveReceivePages_();
+    renderReceivePages_();
+  };
+  const form = document.getElementById('rcvForm');
+  form.oninput = form.onchange = e => {
+    const key = e.target.dataset.field;
+    if (!key) return;
+    receiveDraft[key] = e.target.value;
+    e.target.style.borderColor = '#cbd5e1';
+    cacheSet_(RECEIVE_DRAFT_KEY, receiveDraft);
+  };
+  document.getElementById('rcvSend').onclick = () => sendReceive_();
+  document.getElementById('rcvClear').onclick = () => showConfirm('ล้างข้อมูลในฟอร์มและรูปทั้งหมด?', clearReceiveForm_);
 }
 
 // ─── Staff ────────────────────────────────────────────────
@@ -2397,6 +3295,41 @@ function attachStaffHandlers() {
   if (upBtn && upFile) {
     upBtn.onclick = () => upFile.click();
     upFile.onchange = e => { const f = e.target.files[0]; if (f) handleBudgetUpload_(f); e.target.value = ''; };
+  }
+  const stBtn = document.getElementById('statementBtn'), stFile = document.getElementById('statementFile');
+  if (stBtn && stFile) {
+    stBtn.onclick = () => stFile.click();
+    stFile.onchange = e => { const f = e.target.files[0]; if (f) handleStatementUpload_(f); e.target.value = ''; };
+  }
+  document.getElementById('pinMgrSave').onclick = async () => {
+    const name = document.getElementById('pinMgrName').value.trim();
+    const role = document.getElementById('pinMgrRole').value;
+    const pin  = document.getElementById('pinMgrPin').value.trim();
+    if (!name || !/^\d{6}$/.test(pin)) { showToast('❌ กรอกชื่อและ PIN ตัวเลข 6 หลัก', 'error'); return; }
+    const btn = document.getElementById('pinMgrSave');
+    const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>กำลังบันทึก...';
+    const res = await GAS.setPin({ name, role, pin });
+    btn.disabled = false; btn.innerHTML = orig;
+    if (res.ok) {
+      showToast(`✅ บันทึก PIN ของ ${res.name} แล้ว`);
+      document.getElementById('pinMgrName').value = '';
+      document.getElementById('pinMgrPin').value = '';
+      loadPinList_();
+    } else showToast('❌ บันทึก PIN ไม่สำเร็จ: ' + (res.error || ''), 'error');
+  };
+  renderPinList_();
+  // โหลดรายชื่อ PIN เมื่อเลื่อนถึงการ์ด ไม่แย่ง GAS กับการโหลดข้อมูลตอนเข้าหน้า
+  const pinBox = document.getElementById('pinList');
+  if (pinListState === null && pinBox) {
+    if (!('IntersectionObserver' in window)) loadPinList_();
+    else {
+      const io = new IntersectionObserver(entries => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        io.disconnect();
+        if (pinListState === null && !pinListLoading) loadPinList_();
+      });
+      io.observe(pinBox);
+    }
   }
   document.getElementById('manageAnnBtn').onclick  = () => showAnnManageModal();
   document.getElementById('importDataBtn').onclick = () => {
@@ -2457,16 +3390,23 @@ function attachStaffHandlers() {
     const isReturned  = document.getElementById('debtReturned').checked;
     const returnDate  = isReturned ? document.getElementById('returnDate').value : '';
     const budget = document.getElementById('debtBudget').value;
+    const actual = isReturned ? parseBaht_(document.getElementById('debtActual').value) : '';
+    if (actual === null) {
+      showToast('❌ ยอดใช้จริงต้องเป็นตัวเลข', 'error');
+      btn.innerHTML = '➕ เพิ่มลูกหนี้'; btn.disabled = false;
+      return;
+    }
     const res = await GAS.create({
       type: 'debt', contract_number: contract, name, item,
       amount: parseFloat(amount), borrow_date: borrowDate, due_date: dueDate,
-      returned: isReturned, return_date: returnDate, note: '', budget: budget,
+      returned: isReturned, return_date: returnDate, budget: budget,
+      actual_amount: actual, note: document.getElementById('debtNote').value.trim(),
       created_at: new Date().toISOString(), updated_at: new Date().toISOString()
     });
     btn.innerHTML = '➕ เพิ่มลูกหนี้'; btn.disabled = false;
     if (res.ok) {
       showToast('✅ เพิ่มลูกหนี้สำเร็จ');
-      ['contract','debtName','debtItem','amount','borrowDate','dueDate','returnDate'].forEach(id => document.getElementById(id).value = '');
+      ['contract','debtName','debtItem','amount','borrowDate','dueDate','returnDate','debtActual','debtNote'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('debtReturned').checked = false;
       document.getElementById('returnDateField').classList.add('hidden');
       // อัปเดตในเครื่อง ไม่ต้องโหลดใหม่ทั้งหมด (เร็วขึ้น ~4 วิ)
@@ -2496,7 +3436,7 @@ function attachStaffHandlers() {
     btn.onclick = e => {
       const rec = allRecords.find(r => r.__backendId === e.target.dataset.id);
       if (!rec) return;
-      showConfirm(`ต้องการลบเอกสาร "${rec.title}" ใช่หรือไม่?`, async () => {
+      showConfirm(`ต้องการลบเอกสาร "${escHtml_(rec.title)}" ใช่หรือไม่?`, async () => {
         const res = await GAS.delete(rec);
         if (res.ok) {
           delete pendingDocChanges[rec.__backendId];
@@ -2529,6 +3469,13 @@ function attachStaffHandlers() {
         render();
       }
       else { showToast('❌ เกิดข้อผิดพลาด', 'error'); e.target.disabled = false; }
+    };
+  });
+
+  document.querySelectorAll('.edit-debt-settle').forEach(btn => {
+    btn.onclick = e => {
+      const rec = allRecords.find(r => r.__backendId === e.currentTarget.dataset.id);
+      if (rec) showDebtSettleModal_(rec);
     };
   });
 
@@ -2588,6 +3535,9 @@ async function init() {
     BUDGET_SUMMARY = bc;
     if (bc.items && bc.items.length) BUDGET_ITEMS = bc.items;
   }
+  // เคยเข้าด้วย PIN และ token ยังไม่หมดอายุ → เข้าหน้าของ role เลย ไม่โหลดข้อมูลหน้าแรก
+  const ps = cacheGet_(PIN_SESSION_KEY);
+  if (pinSessionValid_(ps)) { startPinSession_(ps); return; }
   render();
 
   // 2) โหลดของใหม่จาก GAS "พร้อมกัน" 2 คำขอ (เดิมต่อคิว ช้าเป็นสองเท่า)
@@ -2673,7 +3623,7 @@ function setupPushButton(OneSignal) {
 
   const btn = document.createElement('button');
   btn.id = 'pushToggleBtn';
-  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:45;padding:11px 16px;border-radius:9999px;border:none;color:#fff;font-family:Sarabun,sans-serif;font-weight:700;font-size:14px;box-shadow:0 8px 22px rgba(0,0,0,.28);cursor:pointer;';
+  btn.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:45;padding:11px 16px;border-radius:9999px;border:none;color:#fff;font-family:"Noto Sans Thai Looped",sans-serif;font-weight:700;font-size:14px;box-shadow:0 8px 22px rgba(0,0,0,.28);cursor:pointer;';
   document.body.appendChild(btn);
 
   function isOn() {
