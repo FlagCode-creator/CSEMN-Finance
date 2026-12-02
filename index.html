@@ -298,6 +298,8 @@ const GAS = {
   pinLogin(obj)      { return this._call('pinLogin', obj); },
   setPin(obj)        { return this._call('setPin', obj); },
   listPins()         { return this._call('listPins'); },
+  getNotifySettings()     { return this._call('getNotifySettings'); },
+  saveNotifySettings(obj) { return this._call('saveNotifySettings', obj); },
   deletePin(obj)     { return this._call('deletePin', obj); },
   getQueue(obj)      { return this._call('getQueue', obj); },
   advanceStatus(obj) { return this._call('advanceStatus', obj); },
@@ -1879,6 +1881,7 @@ function renderStatusSummary(isStaff) {
     ${budgetUploadHtml}
     <button id="statementBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#16a34a,#15803d);">🏦 อัปโหลด statement</button><input type="file" id="statementFile" accept=".xls,.xlsx" hidden>
     <button id="manageAnnBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#8b5cf6,#6366f1);">📢 จัดการประกาศ</button>
+    <button id="notifySetBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#b45309,#92400e);">🔔 ตั้งค่าแจ้งเตือน</button>
     <button id="importDataBtn" class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,#10b981,#059669);">🔄 รีเฟรช</button>
     <button id="summaryBtn"    class="${xbtn}" style="font-family:${CONFIG.font_family};background:linear-gradient(135deg,${CONFIG.accent_color},${CONFIG.primary_color});">📸 รายงานสรุป</button>`
     : `${budgetBtnHtml}
@@ -2067,6 +2070,47 @@ function showCloseFyModal_() {
 
 // ─── จัดการหมวดลูกหนี้ (เจ้าหน้าที่) — เพิ่ม / ลบ / เรียงลำดับ ───
 // ลำดับ = ลำดับหัวข้อในแจ้งเตือน LINE/OneSignal | ลบไม่ได้ถ้ายังมีลูกหนี้ใช้ (GAS ตรวจทุกปีอีกชั้น)
+// ─── ตั้งค่าแจ้งเตือน (เจ้าหน้าที่) — ปิดประเภทไหน ระบบไม่ส่งประเภทนั้นให้ใครเลย ทั้งเว็บและ LINE ───
+async function showNotifySettingsModal_() {
+  const modal = document.createElement('div');
+  modal.className = 'fixed inset-0 flex items-center justify-center z-50 p-4';
+  modal.style.backgroundColor = 'rgba(0,0,0,0.7)';
+  const text = `font-family:${CONFIG.font_family};color:${CONFIG.text_color};`;
+  const show = inner => {
+    modal.innerHTML = `
+      <div class="rounded-2xl p-6 w-full max-w-lg card-animate" style="background-color:${CONFIG.surface_color};max-height:90vh;overflow-y:auto;">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold" style="${text}font-size:${fs(1.3)}px;">🔔 ตั้งค่าแจ้งเตือน</h3>
+          <button id="nsClose" class="text-3xl leading-none" aria-label="ปิด" style="color:${CONFIG.text_color};opacity:.4;">&times;</button>
+        </div>
+        <p class="mb-4" style="${text}font-size:${fs(.85)}px;opacity:.7;">ปิดประเภทไหน ระบบจะไม่ส่งแจ้งเตือนประเภทนั้นให้ใครเลย ทั้งเว็บและ LINE</p>
+        ${inner}
+      </div>`;
+    modal.querySelector('#nsClose').onclick = () => modal.remove();
+  };
+  const list = types => {
+    show(`<div class="space-y-2">${types.map(t => `
+      <label class="flex items-center justify-between gap-3 p-3 rounded-xl cursor-pointer" style="background-color:${CONFIG.background_color};">
+        <span class="font-bold" style="${text}font-size:${fs(.95)}px;">${escHtml_(t.label)}</span>
+        <input type="checkbox" class="ns-toggle flex-shrink-0" data-key="${escHtml_(t.key)}" ${t.on ? 'checked' : ''} style="width:22px;height:22px;accent-color:${CONFIG.primary_color};">
+      </label>`).join('')}</div>`);
+    modal.querySelectorAll('.ns-toggle').forEach(cb => cb.onchange = async () => {
+      const toggles = [...modal.querySelectorAll('.ns-toggle')];
+      const off = toggles.filter(x => !x.checked).map(x => x.dataset.key);
+      toggles.forEach(x => x.disabled = true);
+      const r = await GAS.saveNotifySettings({ off });
+      if (r.ok) { showToast('✅ บันทึกการแจ้งเตือนแล้ว'); list(r.types); }
+      else { showToast('❌ บันทึกไม่สำเร็จ: ' + (r.error || ''), 'error'); list(types); }
+    });
+  };
+  show(`<p class="text-center py-8 loading-pulse" style="${text}">⏳ กำลังโหลด...</p>`);
+  document.body.appendChild(modal);
+  const res = await GAS.getNotifySettings();
+  if (!modal.isConnected) return;
+  if (res.ok) list(res.types);
+  else show(`<p class="text-center py-8 font-bold" style="${text}color:#dc2626;">❌ ${escHtml_(res.error || 'โหลดไม่สำเร็จ')}</p>`);
+}
+
 function showDebtCategoryModal_() {
   let draft = BUDGET_OPTIONS.map(c => ({ ...c }));
   const used = name => debts.filter(d => d.budget === name).length; // นับจากข้อมูลปีที่กำลังดู
@@ -3332,6 +3376,7 @@ function attachStaffHandlers() {
     }
   }
   document.getElementById('manageAnnBtn').onclick  = () => showAnnManageModal();
+  document.getElementById('notifySetBtn').onclick  = () => showNotifySettingsModal_();
   document.getElementById('importDataBtn').onclick = () => {
     showToast('🔄 กำลังรีเฟรชข้อมูล...');
     refreshData().then(() => showToast('✅ รีเฟรชข้อมูลสำเร็จ'));
